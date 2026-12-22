@@ -8,6 +8,7 @@ import type {
 } from '../types'
 import { DEFAULT_PROFILE } from './constants'
 import { toISODate } from './dates'
+import { cloneTrainingPlan, TRAINING_PLAN } from './trainingPlan'
 import { round, uid } from './utils'
 
 interface ExerciseTemplate {
@@ -255,5 +256,6 @@ export function createSeedSnapshot(reference = new Date()): DataSnapshot {
     foods,
     checkins,
     profile: { ...DEFAULT_PROFILE, updatedAt: new Date().toISOString() },
+    plan: cloneTrainingPlan(TRAINING_PLAN),
   }
 }

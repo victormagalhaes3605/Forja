@@ -178,6 +178,62 @@ export const TRAINING_PLAN: TrainingPlan = {
   ],
 }
 
+function asText(value: unknown, fallback = ''): string {
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number') return String(value)
+  return fallback
+}
+
+export function cloneTrainingPlan(plan: TrainingPlan): TrainingPlan {
+  return JSON.parse(JSON.stringify(plan)) as TrainingPlan
+}
+
+export function normalizeTrainingPlan(value: unknown): TrainingPlan | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Record<string, unknown>
+  if (!Array.isArray(raw.workouts)) return null
+
+  const workouts: PlanWorkout[] = []
+  for (const item of raw.workouts) {
+    if (!item || typeof item !== 'object') continue
+    const workout = item as Record<string, unknown>
+    const exercisesRaw = Array.isArray(workout.exercises) ? workout.exercises : []
+    const exercises: PlanExercise[] = []
+    for (const exerciseItem of exercisesRaw) {
+      if (!exerciseItem || typeof exerciseItem !== 'object') continue
+      const exercise = exerciseItem as Record<string, unknown>
+      const name = asText(exercise.name)
+      if (!name) continue
+      const cadence = asText(exercise.cadence)
+      const cadenceNotes = asText(exercise.cadenceNotes)
+      exercises.push({
+        name,
+        group: asText(exercise.group, 'Full Body') || 'Full Body',
+        sets: asText(exercise.sets, '3') || '3',
+        reps: asText(exercise.reps, '12') || '12',
+        load: asText(exercise.load, 'Moderada') || 'Moderada',
+        cadence: cadence || null,
+        cadenceNotes: cadenceNotes || undefined,
+        rest: asText(exercise.rest, '1 min') || '1 min',
+      })
+    }
+    const id = asText(workout.id) || String.fromCharCode(65 + workouts.length)
+    workouts.push({
+      id,
+      title: asText(workout.title) || `Treino ${id}`,
+      focus: asText(workout.focus),
+      muscleGroup: asText(workout.muscleGroup, 'Full Body') || 'Full Body',
+      warmup: asText(workout.warmup) || undefined,
+      exercises,
+    })
+  }
+
+  if (!workouts.length) return null
+  const split = asText(raw.split) || workouts.map((workout) => workout.id).join('')
+  const name = asText(raw.name) || `Plano ${split}`.trim()
+  return { name, split, workouts }
+}
+
 export function formatTrainingPlanForPrompt(plan: TrainingPlan = TRAINING_PLAN): string {
   return plan.workouts
     .map((workout) => {

@@ -15,6 +15,12 @@ import { DEFAULT_PROFILE } from './constants'
 import type { GeminiPayload } from './geminiParser'
 import { createSeedSnapshot } from './seed'
 import { isSupabaseConfigured, supabase } from './supabase'
+import {
+  cloneTrainingPlan,
+  normalizeTrainingPlan,
+  TRAINING_PLAN,
+  type TrainingPlan,
+} from './trainingPlan'
 import { uid } from './utils'
 
 const STORAGE_KEY = 'forja-dashboard-v1'
@@ -29,6 +35,7 @@ function emptySnapshot(): DataSnapshot {
     foods: [],
     checkins: [],
     profile: { ...DEFAULT_PROFILE, updatedAt: new Date().toISOString() },
+    plan: cloneTrainingPlan(TRAINING_PLAN),
   }
 }
 
@@ -47,6 +54,7 @@ function readLocal(): DataSnapshot | null {
       profile: parsed.profile
         ? { ...DEFAULT_PROFILE, ...parsed.profile }
         : { ...DEFAULT_PROFILE, updatedAt: new Date().toISOString() },
+      plan: normalizeTrainingPlan(parsed.plan) ?? cloneTrainingPlan(TRAINING_PLAN),
     }
   } catch {
     return null
@@ -281,13 +289,36 @@ export const repo = {
       profile = mapProfile(row as unknown as ProfileRow)
     }
 
+    const { data: sessionData } = await db.auth.getSession()
+    const plan =
+      normalizeTrainingPlan(sessionData.session?.user.user_metadata?.training_plan) ??
+      cloneTrainingPlan(TRAINING_PLAN)
+
     return {
       sessions: ((sessionsRes.data ?? []) as SessionRow[]).map(mapSession),
       sets: ((setsRes.data ?? []) as SetRow[]).map(mapSet),
       foods: ((foodsRes.data ?? []) as FoodRow[]).map(mapFood),
       checkins: ((checkinsRes.data ?? []) as CheckinRow[]).map(mapCheckin),
       profile,
+      plan,
     }
+  },
+
+  async savePlan(input: TrainingPlan): Promise<TrainingPlan> {
+    const plan = normalizeTrainingPlan(input)
+    if (!plan) throw new Error('O plano precisa ter pelo menos um treino válido.')
+    if (!supabase) {
+      const snapshot = ensureLocal()
+      snapshot.plan = plan
+      writeLocal(snapshot)
+      return plan
+    }
+    const db = client()
+    const { error } = await db.auth.updateUser({
+      data: { training_plan: plan, training_split: plan.split },
+    })
+    assertNoError(error, 'Erro ao salvar plano de treino')
+    return plan
   },
 
   async addWorkout(input: NewWorkoutInput): Promise<{ session: WorkoutSession; sets: ExerciseSet[] }> {
@@ -565,7 +596,11 @@ export const repo = {
   async clearAll(): Promise<void> {
     if (!supabase) {
       const current = readLocal()
-      writeLocal({ ...emptySnapshot(), profile: current?.profile ?? emptySnapshot().profile })
+      writeLocal({
+        ...emptySnapshot(),
+        profile: current?.profile ?? emptySnapshot().profile,
+        plan: current?.plan ?? cloneTrainingPlan(TRAINING_PLAN),
+      })
       return
     }
     const db = client()

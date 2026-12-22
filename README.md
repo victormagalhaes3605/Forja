@@ -2,12 +2,13 @@
 
 Dashboard web local-first para acompanhar **frequência na academia**, **progressão de carga** e **nutrição diária**, com um fluxo de **importação via Gemini** (colar texto/JSON → pré-visualizar diff → salvar) e estrutura pronta para automações por API/webhook.
 
-- **Frontend:** Vite + React 18 + TypeScript + Tailwind CSS (dark mode, responsivo para desktop e mobile)
+- **Frontend:** Vite + React 18 + TypeScript + Tailwind CSS (dark mode, responsivo para desktop e mobile), instalável como **PWA**
 - **Gráficos:** Recharts
 - **Estado e validação:** TanStack Query + Zod
 - **Persistência:** Supabase (Postgres) com fallback automático para `localStorage`
-- **Autenticação:** Supabase Auth — e-mail e senha e Google, com dados isolados por usuário via RLS
+- **Autenticação:** Supabase Auth — e-mail e senha (Google temporariamente desativado), com dados isolados por usuário via RLS
 - **Testes:** Vitest (TMB/metas, 1RM, volume, streak e parser do Gemini)
+- **CI:** GitHub Actions (typecheck, testes e build a cada push/PR)
 
 ---
 
@@ -24,7 +25,7 @@ Dashboard web local-first para acompanhar **frequência na academia**, **progres
 - Histórico por sessão: **carga máxima**, **carga média**, **1RM estimado (Epley)** e **variação percentual vs. sessão anterior**.
 - Gráfico de evolução e tabela de histórico.
 - Formulário rápido para registrar treino (data, grupo, exercício, carga, reps, séries, RPE, observações). Treinos do mesmo dia + grupo muscular são adicionados à mesma sessão.
-- **Plano de treino ABC** (Treino A: costas/bíceps, Treino B: peito/ombro/tríceps, Treino C: MMII) exibido na página de cargas, com séries, repetições, cadência, descanso e aquecimento; também é enviado ao assistente Gemini para reconhecer "treino A/B/C".
+- **Plano de treino editável** (padrão ABC: Treino A costas/bíceps, Treino B peito/ombro/tríceps, Treino C MMII) exibido na página de cargas, com séries, repetições, cadência, descanso e aquecimento. O botão **Editar plano** permite adicionar/remover treinos e exercícios; o plano é salvo no perfil do usuário (metadata do Supabase Auth ou `localStorage`) e também é enviado ao assistente Gemini para reconhecer "treino A/B/C".
 
 ### 3. Nutrição diária
 - Perfil/objetivo: sexo, idade, peso, altura, atividade diária, objetivo (cutting, recomposição, manutenção, hipertrofia), piso mínimo personalizado e proteína g/kg opcionais.
@@ -84,6 +85,14 @@ Com Supabase configurado, o acesso exige login (e-mail/senha).
 | `npm run typecheck` | Somente checagem de tipos |
 | `npm test` | Roda os testes unitários (Vitest) |
 | `npm run test:watch` | Testes em modo watch |
+
+### PWA (instalar no celular/desktop)
+
+O build gera `manifest.webmanifest` e service worker (via `vite-plugin-pwa`), com os ícones em `public/`. Em produção (HTTPS), o navegador oferece **Instalar app**; o shell do app fica em cache para abrir offline, mas os dados continuam vindo do Supabase (ou do `localStorage` no modo local).
+
+### CI
+
+O workflow em `.github/workflows/ci.yml` roda `npm ci`, `npm run typecheck`, `npm test` e `npm run build` em todo push na `main` e em pull requests.
 
 ---
 

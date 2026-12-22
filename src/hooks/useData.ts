@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useToast } from '../components/Toast'
 import type { GeminiPayload } from '../lib/geminiParser'
 import { repo } from '../lib/repository'
+import { normalizeTrainingPlan, type TrainingPlan } from '../lib/trainingPlan'
 import { uid } from '../lib/utils'
 import type {
   DataSnapshot,
@@ -140,6 +141,23 @@ export function useDbActions() {
     onSettled: () => invalidate(),
   })
 
+  const savePlan = useMutation({
+    mutationFn: (plan: TrainingPlan) => repo.savePlan(plan),
+    onMutate: async (plan) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<DataSnapshot>(key)
+      const normalized = normalizeTrainingPlan(plan)
+      if (normalized) setSnapshot((current) => ({ ...current, plan: normalized }))
+      return { previous }
+    },
+    onError: (error, _plan, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous)
+      addToast(errorMessage(error, 'Erro ao salvar plano de treino.'), 'error')
+    },
+    onSuccess: () => addToast('Plano de treino atualizado.'),
+    onSettled: () => invalidate(),
+  })
+
   const importGemini = useMutation({
     mutationFn: (payload: GeminiPayload) => repo.applyGeminiImport(payload),
     onSuccess: (result) => {
@@ -176,6 +194,7 @@ export function useDbActions() {
     saveWorkout,
     deleteSession,
     saveProfile,
+    savePlan,
     importGemini,
     seed,
     clear,

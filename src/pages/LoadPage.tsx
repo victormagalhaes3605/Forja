@@ -7,6 +7,7 @@ import {
   Dumbbell,
   History,
   Minus,
+  Pencil,
   Plus,
   TrendingUp,
 } from 'lucide-react'
@@ -32,6 +33,7 @@ import {
   StatCard,
   Textarea,
 } from '../components/ui'
+import { PlanEditor } from '../components/PlanEditor'
 import { useDbActions } from '../hooks/useData'
 import {
   exerciseHistory,
@@ -46,7 +48,6 @@ import {
   MUSCLE_STYLES,
 } from '../lib/constants'
 import { formatShortDate, todayISO } from '../lib/dates'
-import { TRAINING_PLAN } from '../lib/trainingPlan'
 import { cn, formatKg, formatNumber, formatSignedPercent } from '../lib/utils'
 import type { DataSnapshot } from '../types'
 
@@ -73,6 +74,7 @@ export function LoadPage({ data }: { data: DataSnapshot }) {
 
   const [selectedExercise, setSelectedExercise] = useState('Supino Reto')
   const [formError, setFormError] = useState<string | null>(null)
+  const [planEditorOpen, setPlanEditorOpen] = useState(false)
   const [form, setForm] = useState({
     date: todayISO(),
     muscleGroup: 'Peito & Tríceps',
@@ -201,16 +203,22 @@ export function LoadPage({ data }: { data: DataSnapshot }) {
             </span>
             <div>
               <h2 className="text-base font-semibold text-white">Plano de treino</h2>
-              <p className="mt-0.5 text-xs text-zinc-500">{TRAINING_PLAN.name}</p>
+              <p className="mt-0.5 text-xs text-zinc-500">{data.plan.name}</p>
             </div>
           </div>
-          <Badge className="border-lime-400/25 bg-lime-400/10 text-lime-300">
-            {TRAINING_PLAN.split} · {TRAINING_PLAN.workouts.length} treinos
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className="border-lime-400/25 bg-lime-400/10 text-lime-300">
+              {data.plan.split} · {data.plan.workouts.length} treinos
+            </Badge>
+            <Button variant="secondary" size="sm" onClick={() => setPlanEditorOpen(true)}>
+              <Pencil className="h-3.5 w-3.5" />
+              Editar plano
+            </Button>
+          </div>
         </div>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
-          {TRAINING_PLAN.workouts.map((workout) => {
+          {data.plan.workouts.map((workout) => {
             const style = MUSCLE_STYLES[workout.muscleGroup] ?? FALLBACK_MUSCLE_STYLE
             return (
               <div
@@ -664,6 +672,9 @@ export function LoadPage({ data }: { data: DataSnapshot }) {
           </form>
         </Card>
       </div>
+      {planEditorOpen ? (
+        <PlanEditor plan={data.plan} onClose={() => setPlanEditorOpen(false)} />
+      ) : null}
     </div>
   )
 }

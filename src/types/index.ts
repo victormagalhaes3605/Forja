@@ -1,3 +1,5 @@
+import type { TrainingPlan } from '../lib/trainingPlan'
+
 export type Sex = 'male' | 'female'
 
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'high' | 'athlete'
@@ -65,6 +67,7 @@ export interface DataSnapshot {
   profile: NutritionProfile
   foods: FoodEntry[]
   checkins: DailyCheckin[]
+  plan: TrainingPlan
 }
 
 export interface NewExerciseSetInput {

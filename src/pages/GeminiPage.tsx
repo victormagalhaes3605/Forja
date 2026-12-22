@@ -42,7 +42,6 @@ import {
 } from '../lib/geminiParser'
 import { buildGeminiExample, buildGeminiPrompt } from '../lib/prompt'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { TRAINING_PLAN } from '../lib/trainingPlan'
 import { cn, formatNumber } from '../lib/utils'
 import type { DataSnapshot } from '../types'
 
@@ -80,9 +79,9 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       buildGeminiPrompt(today, {
         profile: data.profile,
         trainingSplit,
-        trainingPlan: TRAINING_PLAN,
+        trainingPlan: data.plan,
       }),
-    [today, data.profile, trainingSplit],
+    [today, data.profile, data.plan, trainingSplit],
   )
   const exampleJson = useMemo(() => JSON.stringify(buildGeminiExample(today), null, 2), [today])
   const preview = useMemo(

@@ -6,6 +6,7 @@ import {
   parseGeminiInput,
   parseGeminiJson,
 } from './geminiParser'
+import { cloneTrainingPlan, TRAINING_PLAN } from './trainingPlan'
 
 describe('importador Gemini', () => {
   it('extrai JSON de um bloco markdown com texto ao redor', () => {
@@ -168,6 +169,7 @@ describe('importador Gemini', () => {
         proteinPerKg: null,
         updatedAt: '',
       },
+      plan: cloneTrainingPlan(TRAINING_PLAN),
     }
 
     const preview = buildImportPreview(payload, snapshot)
