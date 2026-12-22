@@ -1,4 +1,4 @@
-# FORJA · Dashboard de Treino & Nutrição
+﻿# FORJA · Dashboard de Treino & Nutrição
 
 Dashboard web local-first para acompanhar **frequência na academia**, **progressão de carga** e **nutrição diária**, com um fluxo de **importação via Gemini** (colar texto/JSON → pré-visualizar diff → salvar) e estrutura pronta para automações por API/webhook.
 
@@ -49,7 +49,7 @@ Dashboard web local-first para acompanhar **frequência na academia**, **progres
 - Exportação de backup JSON.
 
 ### 6. Login e contas (multi-usuário)
-- Tela de login com **e-mail e senha**, **criar conta**, **esqueci minha senha** e login social com **Google**.
+- Tela de login com **e-mail e senha**, **criar conta** e **esqueci minha senha**. O login com Google está temporariamente desativado (instruções de reativação abaixo).
 - Sessão persistente com renovação automática de token (fluxo PKCE).
 - Redefinição de senha por link enviado ao e-mail.
 - No primeiro acesso, um **onboarding em 2 etapas** coleta perfil (metas nutricionais) e tipo de treino (AB, ABC, ABCD, ABCDE, Full Body ou outro). Treino, refeições, sono e check-in do dia ficam para as atualizações via Gemini ou registro manual.
@@ -72,7 +72,7 @@ Acesse `http://localhost:5173`.
 
 Sem variáveis de ambiente, o dashboard roda em **modo local**: cria o seed no primeiro acesso e persiste tudo no `localStorage` (chave `forja-dashboard-v1`), sem tela de login.
 
-Com Supabase configurado, o acesso exige login (e-mail/senha ou Google).
+Com Supabase configurado, o acesso exige login (e-mail/senha).
 
 ### Scripts
 
@@ -112,7 +112,7 @@ VITE_GEMINI_SYNC_URL=
 ```
 
 4. Reinicie o `npm run dev`. O rodapé da sidebar deve mostrar **Fonte: Supabase**.
-5. Crie sua conta na tela de login (e-mail e senha) ou entre com Google depois de habilitar o provedor abaixo.
+5. Crie sua conta na tela de login (e-mail e senha).
 
 > **Sobre RLS:** as tabelas usam RLS com `user_id = auth.uid()`. A chave `anon`/publishable pode ficar no frontend; sem login válido o acesso aos dados é negado. A `service_role`/Secret key nunca deve ir para o frontend.
 >
@@ -133,7 +133,7 @@ Em **Authentication → Providers → Email**, mantenha o provedor habilitado.
 - Com **Confirm email** ativo, o usuário recebe um link de confirmação antes de entrar.
 - O link de **Esqueci minha senha** também usa a Redirect URL configurada.
 
-### Provedor: Google
+### Provedor: Google (desativado no momento)
 
 1. No [Google Cloud Console](https://console.cloud.google.com/), crie/abra um projeto e configure a **OAuth consent screen**.
 2. Em **Credentials → Create credentials → OAuth client ID**, escolha **Web application**.
@@ -399,3 +399,4 @@ Cobertura atual:
 - **Seed não aparece no Supabase:** o seed automático só ocorre no modo local. Entre e use **Dados & ajustes → Recarregar dados de exemplo**.
 - **Edge Function retorna 401/500:** confira `Authorization: Bearer <GEMINI_SYNC_TOKEN>`, se os secrets `GEMINI_SYNC_TOKEN` e `SYNC_USER_ID` (UUID válido) foram definidos e se o deploy usou `--no-verify-jwt`.
 - **Importação do Gemini rejeitada:** copie o **prompt modelo** na aba do Gemini, gere novamente a resposta e verifique se o JSON começa com `{` ou `[`.
+

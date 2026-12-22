@@ -17,7 +17,7 @@ import { Button, Card, Field, Input } from '../components/ui'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 type AuthMode = 'signin' | 'signup' | 'reset'
-type BusyKind = 'email' | 'google' | null
+type BusyKind = 'email' | null
 
 function redirectUrl(): string {
   return `${window.location.origin}${window.location.pathname}`
@@ -49,30 +49,6 @@ function translateAuthError(message: string): string {
   }
   return message
 }
-
-function GoogleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A11.99 11.99 0 0 0 12 24Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.27 14.29A7.2 7.2 0 0 1 4.89 12c0-.8.14-1.57.38-2.29V6.62H1.29A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.98-3.09Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75Z"
-      />
-    </svg>
-  )
-}
-
 
 function BrandMark() {
   return (
@@ -202,24 +178,6 @@ export function LoginPage() {
     }
   }
 
-  const handleOAuth = async (provider: 'google') => {
-    if (!supabase) return
-    setError(null)
-    setNotice(null)
-    setBusy(provider)
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: redirectUrl(),
-        queryParams: { prompt: 'select_account' },
-      },
-    })
-    if (oauthError) {
-      setBusy(null)
-      setError(translateAuthError(oauthError.message))
-    }
-  }
-
   if (!isSupabaseConfigured || !supabase) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
@@ -290,8 +248,8 @@ export function LoginPage() {
               {isReset
                 ? 'Informe o e-mail da sua conta para receber o link de redefinição.'
                 : isSignUp
-                  ? 'Crie sua conta com e-mail e senha ou use uma conta Google.'
-                  : 'Use seu e-mail e senha ou uma conta Google para continuar.'}
+                  ? 'Crie sua conta com e-mail e senha.'
+                  : 'Use seu e-mail e senha para continuar.'}
             </p>
           </div>
 
@@ -312,34 +270,6 @@ export function LoginPage() {
               <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{notice}</span>
             </div>
-          ) : null}
-
-          {!isReset ? (
-            <>
-              <div className="grid gap-2.5">
-                <Button
-                  variant="secondary"
-                  className="h-11 w-full"
-                  onClick={() => handleOAuth('google')}
-                  disabled={busy !== null}
-                >
-                  {busy === 'google' ? (
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  ) : (
-                    <GoogleIcon />
-                  )}
-                  Continuar com Google
-                </Button>
-              </div>
-
-              <div className="my-5 flex items-center gap-3">
-                <span className="h-px flex-1 bg-white/[0.08]" />
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                  ou com e-mail
-                </span>
-                <span className="h-px flex-1 bg-white/[0.08]" />
-              </div>
-            </>
           ) : null}
 
           <form className="space-y-4" onSubmit={handleEmail} noValidate>
