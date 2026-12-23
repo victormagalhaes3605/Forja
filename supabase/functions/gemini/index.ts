@@ -10,6 +10,7 @@
 //
 // Opcional:
 //   supabase secrets set GEMINI_MODEL=gemini-3.5-flash-lite
+//   supabase secrets set GEMINI_FALLBACK_MODEL=gemini-flash-latest
 //
 // O SUPABASE_URL e o SUPABASE_ANON_KEY são injetados automaticamente pelo
 // runtime de Edge Functions do Supabase.
@@ -32,6 +33,8 @@ function json(body: unknown, status = 200): Response {
     headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
   })
 }
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 interface ChatMessage {
   role: 'user' | 'model'
@@ -56,6 +59,73 @@ function normalizeMessages(value: unknown): ChatMessage[] | string {
     messages.push({ role, text: text.slice(0, MAX_MESSAGE_CHARS) })
   }
   return messages
+}
+
+interface GeminiResult {
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string }> }
+    finishReason?: string
+  }>
+  promptFeedback?: { blockReason?: string }
+}
+
+function extractText(result: GeminiResult): string {
+  return (
+    result.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? '')
+      .filter(Boolean)
+      .join('\n')
+      .trim() ?? ''
+  )
+}
+
+async function requestModel(
+  model: string,
+  apiKey: string,
+  requestBody: Record<string, unknown>,
+): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number; detail: string; retryable: boolean }> {
+  let response: Response
+  try {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(requestBody),
+      },
+    )
+  } catch {
+    return { ok: false, status: 502, detail: 'Falha de conexão com a API do Gemini.', retryable: true }
+  }
+
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 1200)
+    return {
+      ok: false,
+      status: response.status,
+      detail,
+      retryable: [404, 429, 500, 502, 503, 504].includes(response.status),
+    }
+  }
+
+  let result: GeminiResult
+  try {
+    result = (await response.json()) as GeminiResult
+  } catch {
+    return { ok: false, status: 502, detail: 'Resposta inválida da API do Gemini.', retryable: true }
+  }
+
+  const text = extractText(result)
+  if (!text) {
+    const reason =
+      result.promptFeedback?.blockReason ?? result.candidates?.[0]?.finishReason ?? 'resposta vazia'
+    return { ok: false, status: 502, detail: `O Gemini não retornou texto (${reason}).`, retryable: true }
+  }
+
+  return { ok: true, text, model }
 }
 
 Deno.serve(async (request: Request): Promise<Response> => {
@@ -117,7 +187,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
       ? payload.system.slice(0, MAX_SYSTEM_CHARS)
       : undefined
   const jsonMode = payload.json === true
-  const model = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite'
+  const primaryModel = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite'
+  const fallbackModel = Deno.env.get('GEMINI_FALLBACK_MODEL') || 'gemini-flash-latest'
+  const models = [primaryModel, fallbackModel].filter(
+    (model, index, list) => model && list.indexOf(model) === index,
+  )
 
   const generationConfig: Record<string, unknown> = {
     temperature: 0.4,
@@ -138,58 +212,41 @@ Deno.serve(async (request: Request): Promise<Response> => {
     requestBody.systemInstruction = { parts: [{ text: system }] }
   }
 
-  let geminiResponse: Response
-  try {
-    geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify(requestBody),
-      },
-    )
-  } catch {
-    return json({ error: 'Não foi possível conectar à API do Gemini.' }, 502)
+  let lastStatus = 502
+  let lastDetail = ''
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const result = await requestModel(model, apiKey, requestBody)
+      if (result.ok) {
+        return json({ text: result.text, model: result.model })
+      }
+      lastStatus = result.status
+      lastDetail = result.detail
+      if (!result.retryable) break
+      if (result.status !== 404 && attempt === 0) {
+        await wait(900)
+        continue
+      }
+      break
+    }
+    if (![404, 429, 500, 502, 503, 504].includes(lastStatus)) break
   }
 
-  if (!geminiResponse.ok) {
-    const detail = (await geminiResponse.text()).slice(0, 1200)
+  if (lastStatus === 429 || lastStatus === 503) {
     return json(
       {
-        error: `A API do Gemini retornou ${geminiResponse.status}.`,
-        detail,
+        error:
+          'O Gemini está com alta demanda no momento. Aguarde alguns segundos e tente novamente.',
       },
-      502,
+      503,
     )
   }
 
-  const result = (await geminiResponse.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> }
-      finishReason?: string
-    }>
-    promptFeedback?: { blockReason?: string }
-  }
-
-  const text =
-    result.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .filter(Boolean)
-      .join('\n')
-      .trim() ?? ''
-
-  if (!text) {
-    return json(
-      {
-        error: 'O Gemini não retornou texto.',
-        detail: result.promptFeedback?.blockReason ?? result.candidates?.[0]?.finishReason ?? null,
-      },
-      502,
-    )
-  }
-
-  return json({ text, model })
+  return json(
+    {
+      error: `A API do Gemini retornou ${lastStatus}.`,
+      detail: lastDetail || null,
+    },
+    502,
+  )
 })

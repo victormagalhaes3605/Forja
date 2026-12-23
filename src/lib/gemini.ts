@@ -39,6 +39,21 @@ export async function askGemini(
         // mantém a mensagem original do supabase-js
       }
     }
+    const lower = message.toLowerCase()
+    if (
+      lower.includes('high demand') ||
+      lower.includes('unavailable') ||
+      lower.includes('retornou 503') ||
+      lower.includes('alta demanda')
+    ) {
+      message = 'O Gemini está com alta demanda no momento. Aguarde alguns segundos e tente novamente.'
+    } else if (
+      lower.includes('resource_exhausted') ||
+      lower.includes('retornou 429') ||
+      lower.includes('quota')
+    ) {
+      message = 'Muitas solicitações ao Gemini em pouco tempo. Aguarde alguns segundos e tente novamente.'
+    }
     throw new Error(message || 'Não foi possível falar com o Gemini.')
   }
 

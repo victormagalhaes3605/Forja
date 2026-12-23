@@ -69,6 +69,9 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
   const [chatBusy, setChatBusy] = useState(false)
   const [chatError, setChatError] = useState<string | null>(null)
   const chatEndRef = useRef<HTMLDivElement>(null)
+  const chatLockRef = useRef(false)
+  const awaitingReply =
+    chatMessages.length > 0 && chatMessages[chatMessages.length - 1].role === 'user'
 
   const trainingSplit =
     typeof user?.user_metadata?.training_split === 'string'
@@ -167,10 +170,12 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
   }
 
   const runChat = async (messages: GeminiChatMessage[]): Promise<string | null> => {
+    if (chatLockRef.current) return null
     if (!isSupabaseConfigured) {
       setChatError('O assistente precisa do Supabase configurado e da Edge Function gemini publicada.')
       return null
     }
+    chatLockRef.current = true
     setChatBusy(true)
     setChatError(null)
     try {
@@ -182,11 +187,13 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       setChatError(error instanceof Error ? error.message : 'Não foi possível falar com o Gemini.')
       return null
     } finally {
+      chatLockRef.current = false
       setChatBusy(false)
     }
   }
 
   const startChat = () => {
+    if (chatLockRef.current || chatBusy || chatMessages.length) return
     const initial: GeminiChatMessage[] = [
       { role: 'user', text: 'Quero atualizar meus dados de hoje. Pode fazer as perguntas.' },
     ]
@@ -198,7 +205,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
   const sendChat = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const value = chatInput.trim()
-    if (!value || chatBusy) return
+    if (!value || chatBusy || chatLockRef.current || awaitingReply) return
     const next: GeminiChatMessage[] = [...chatMessages, { role: 'user', text: value }]
     setChatMessages(next)
     setChatInput('')
@@ -208,7 +215,13 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
     void runChat(next)
   }
 
+  const retryChat = () => {
+    if (chatLockRef.current || chatBusy || !awaitingReply) return
+    void runChat(chatMessages)
+  }
+
   const resetChat = () => {
+    if (chatLockRef.current || chatBusy) return
     setChatMessages([])
     setChatInput('')
     setChatError(null)
@@ -367,14 +380,29 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
                   rows={2}
                   value={chatInput}
                   onChange={(event) => setChatInput(event.target.value)}
-                  placeholder="Responda aqui (ex.: supino 80 kg, 4x8; almoço frango com arroz...)"
-                  disabled={chatBusy}
+                  placeholder={
+                    awaitingReply
+                      ? chatBusy
+                        ? 'Aguardando resposta do Gemini...'
+                        : 'Resposta não chegou. Use Tentar novamente ou Nova conversa.'
+                      : 'Responda aqui (ex.: supino 80 kg, 4x8; almoço frango com arroz...)'
+                  }
+                  disabled={chatBusy || awaitingReply}
                 />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" disabled={chatBusy || !chatInput.trim()}>
+                  <Button
+                    type="submit"
+                    disabled={chatBusy || awaitingReply || !chatInput.trim()}
+                  >
                     <Send className="h-4 w-4" />
                     Enviar
                   </Button>
+                  {awaitingReply && !chatBusy ? (
+                    <Button type="button" variant="outline" onClick={retryChat}>
+                      <RotateCcw className="h-4 w-4" />
+                      Tentar novamente
+                    </Button>
+                  ) : null}
                   <Button type="button" variant="ghost" onClick={resetChat} disabled={chatBusy}>
                     <RotateCcw className="h-3.5 w-3.5" />
                     Nova conversa
@@ -426,10 +454,17 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
                 <div>
                   <div className="font-semibold">Erro no assistente</div>
                   <div className="mt-0.5 opacity-90">{chatError}</div>
-                  <div className="mt-1.5 text-red-300/70">
-                    Confira se a Edge Function <code>gemini</code> foi publicada e se o secret{' '}
-                    <code>GEMINI_API_KEY</code> está definido.
-                  </div>
+                  {/Edge Function|GEMINI_API_KEY|Supabase|secret/i.test(chatError) ? (
+                    <div className="mt-1.5 text-red-300/70">
+                      Confira se a Edge Function <code>gemini</code> foi publicada e se o secret{' '}
+                      <code>GEMINI_API_KEY</code> está definido.
+                    </div>
+                  ) : awaitingReply ? (
+                    <div className="mt-1.5 text-red-300/70">
+                      A mensagem não recebeu resposta. Use <strong>Tentar novamente</strong> ou
+                      inicie uma nova conversa.
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ) : null}

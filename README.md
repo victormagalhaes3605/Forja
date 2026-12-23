@@ -320,9 +320,11 @@ supabase secrets set GEMINI_API_KEY=sua-chave-do-google-ai-studio
 supabase functions deploy gemini
 # opcional: trocar o modelo (padrão gemini-3.5-flash-lite)
 supabase secrets set GEMINI_MODEL=gemini-3.5-flash-lite
+# opcional: modelo alternativo usado se o principal falhar (padrão gemini-flash-latest)
+supabase secrets set GEMINI_FALLBACK_MODEL=gemini-flash-latest
 ```
 
-No app, clique em **Iniciar conversa**, responda às perguntas e use **Gerar JSON e pré-visualizar**. A chave nunca vai para o frontend; o fluxo manual com o prompt continua disponível como alternativa.
+No app, clique em **Iniciar conversa** e responda às perguntas; quando o Gemini devolver o JSON, o app pergunta se pode atualizar o dashboard. Enquanto uma resposta não chega, o campo e o botão **Enviar** ficam bloqueados (evita envios duplicados). A Edge Function tenta novamente em erros temporários (429/5xx/404) e usa `GEMINI_FALLBACK_MODEL` se o modelo principal falhar; após uma falha, use **Tentar novamente** ou **Nova conversa**. A chave nunca vai para o frontend; o fluxo manual com o prompt continua disponível como alternativa.
 
 ### Como o diff é aplicado
 
