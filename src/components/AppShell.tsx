@@ -223,6 +223,26 @@ export function AppShell({
           )
         })}
       </nav>
+
+      <button
+        type="button"
+        onClick={() => onNavigate(activeTab === 'gemini' ? 'overview' : 'gemini')}
+        aria-label={activeTab === 'gemini' ? 'Voltar ao início' : 'Abrir o Gemini'}
+        title={activeTab === 'gemini' ? 'Voltar ao início' : 'Abrir o Gemini'}
+        className={cn(
+          'focus-ring fixed z-50 inline-flex items-center gap-2 rounded-full border border-lime-300/40 bg-lime-450 px-3.5 py-3 text-xs font-semibold text-ink-950 shadow-[0_14px_36px_-10px_rgba(183,240,74,0.75)] transition hover:-translate-y-0.5 hover:bg-lime-300 active:translate-y-0 active:scale-95',
+          activeTab === 'gemini'
+            ? 'bottom-[14rem] right-4 lg:bottom-44 lg:right-6'
+            : 'bottom-20 right-4 lg:bottom-6 lg:right-6',
+        )}
+      >
+        {activeTab === 'gemini' ? (
+          <LayoutDashboard className="h-[18px] w-[18px]" strokeWidth={2.3} />
+        ) : (
+          <Sparkles className="h-[18px] w-[18px]" strokeWidth={2.3} />
+        )}
+        <span className="hidden sm:inline">{activeTab === 'gemini' ? 'Início' : 'Gemini'}</span>
+      </button>
     </div>
   )
 }
