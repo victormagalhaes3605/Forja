@@ -23,8 +23,24 @@ function redirectUrl(): string {
   return `${window.location.origin}${window.location.pathname}`
 }
 
-function translateAuthError(message: string): string {
+function translateAuthError(message: string, code?: string): string {
   const lower = message.toLowerCase()
+  if (
+    code === 'over_email_send_rate_limit' ||
+    lower.includes('email rate limit') ||
+    lower.includes('email sending') ||
+    lower.includes('over_email_send_rate_limit')
+  ) {
+    return 'Limite de envio de e-mails atingido (o Supabase envia poucos e-mails por hora no SMTP padrão). Aguarde alguns minutos ou entre com uma conta já criada. O administrador pode configurar um SMTP próprio (Resend/Brevo) ou desativar a confirmação de e-mail no Supabase.'
+  }
+  if (
+    code === 'over_request_rate_limit' ||
+    lower.includes('rate limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('too many attempts')
+  ) {
+    return 'Muitas solicitações em pouco tempo. Aguarde alguns minutos e tente novamente.'
+  }
   if (lower.includes('invalid login credentials')) return 'E-mail ou senha inválidos.'
   if (lower.includes('email not confirmed')) {
     return 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.'
@@ -43,9 +59,6 @@ function translateAuthError(message: string): string {
   }
   if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
     return 'Informe um e-mail válido.'
-  }
-  if (lower.includes('rate limit') || lower.includes('too many requests')) {
-    return 'Muitas solicitações. Aguarde um pouco e tente novamente.'
   }
   return message
 }
@@ -125,7 +138,7 @@ export function LoginPage() {
       })
       setBusy(null)
       if (resetError) {
-        setError(translateAuthError(resetError.message))
+        setError(translateAuthError(resetError.message, resetError.code))
         return
       }
       setNotice(
@@ -152,7 +165,7 @@ export function LoginPage() {
           password,
         })
         if (signInError) {
-          setError(translateAuthError(signInError.message))
+          setError(translateAuthError(signInError.message, signInError.code))
           return
         }
       } else {
@@ -162,7 +175,7 @@ export function LoginPage() {
           options: { emailRedirectTo: redirectUrl() },
         })
         if (signUpError) {
-          setError(translateAuthError(signUpError.message))
+          setError(translateAuthError(signUpError.message, signUpError.code))
           return
         }
         if (data.user && !data.session) {

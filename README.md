@@ -142,6 +142,14 @@ Em **Authentication → Providers → Email**, mantenha o provedor habilitado.
 - Com **Confirm email** ativo, o usuário recebe um link de confirmação antes de entrar.
 - O link de **Esqueci minha senha** também usa a Redirect URL configurada.
 
+#### Erro "muitas solicitações / limite de e-mails" ao criar conta
+
+O SMTP embutido do Supabase envia pouquíssimos e-mails por hora (limite global do projeto), então após alguns cadastros com **Confirm email** ativo o signup retorna `over_email_send_rate_limit` (429). Soluções:
+
+1. **Rápido (teste/poucos usuários):** desative **Confirm email** em **Authentication → Providers → Email**. Sem confirmação, o cadastro não envia e-mail e o usuário entra na hora (o "Esqueci minha senha" continua dependendo de SMTP).
+2. **Produção (recomendado):** configure um **SMTP próprio** em **Authentication → SMTP Settings** (ex.: Resend, Brevo ou SendGrid) com remetente verificado. Depois ajuste os limites em **Authentication → Rate Limits**.
+3. O app agora mostra uma mensagem específica quando esse limite é atingido.
+
 ### Provedor: Google (desativado no momento)
 
 1. No [Google Cloud Console](https://console.cloud.google.com/), crie/abra um projeto e configure a **OAuth consent screen**.
