@@ -324,7 +324,7 @@ supabase secrets set GEMINI_MODEL=gemini-3.5-flash-lite
 supabase secrets set GEMINI_FALLBACK_MODEL=gemini-flash-latest
 ```
 
-No app, clique em **Iniciar conversa** e responda às perguntas; quando o Gemini devolver o JSON, o app pergunta se pode atualizar o dashboard. Enquanto uma resposta não chega, o campo e o botão **Enviar** ficam bloqueados (evita envios duplicados). A Edge Function tenta novamente em erros temporários (429/5xx/404) e usa `GEMINI_FALLBACK_MODEL` se o modelo principal falhar; após uma falha, use **Tentar novamente** ou **Nova conversa**. A chave nunca vai para o frontend; o fluxo manual com o prompt continua disponível como alternativa.
+No app, a aba Gemini abre uma tela dedicada de chat em tela cheia (estilo Gemini, na paleta escura/lima do FORJA): escreva a mensagem ou escolha uma sugestão. Enquanto uma resposta não chega, o campo e o botão de enviar ficam bloqueados (evita envios duplicados). Quando o Gemini devolver o JSON, abre automaticamente a **pré-visualização** para revisar treinos, refeições e check-in antes de clicar em **Salvar no dashboard**. O botão **Colar JSON** abre o modo manual, o prompt modelo e os detalhes de API/webhook. A Edge Function tenta novamente em erros temporários (429/5xx/404) e usa `GEMINI_FALLBACK_MODEL` se o modelo principal falhar; após uma falha, use **Tentar novamente** ou **Nova conversa**. A chave nunca vai para o frontend.
 
 ### Como o diff é aplicado
 

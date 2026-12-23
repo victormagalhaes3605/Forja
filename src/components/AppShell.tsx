@@ -65,6 +65,7 @@ export function AppShell({
   children: ReactNode
 }) {
   const { user, authRequired, signOut } = useAuth()
+  const fullBleed = activeTab === 'gemini'
   const email = user?.email ?? ''
   const metaName = (user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? '') as string
   const displayName = metaName || email.split('@')[0] || 'Conta'
@@ -178,8 +179,23 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">
-          <div className="mx-auto w-full max-w-[1400px]">{children}</div>
+        <main
+          className={cn(
+            'flex-1',
+            fullBleed
+              ? 'min-h-0'
+              : 'px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8',
+          )}
+        >
+          <div
+            className={cn(
+              fullBleed
+                ? 'h-[calc(100dvh-4rem-4rem)] w-full lg:h-[100dvh]'
+                : 'mx-auto w-full max-w-[1400px]',
+            )}
+          >
+            {children}
+          </div>
         </main>
       </div>
 
