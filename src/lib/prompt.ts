@@ -3,15 +3,15 @@ import { todayISO } from './dates'
 import { formatTrainingPlanForPrompt, type TrainingPlan } from './trainingPlan'
 import type { NutritionProfile } from '../types'
 
-export interface GeminiPromptContext {
+export interface CoachPromptContext {
   profile?: NutritionProfile
   trainingSplit?: string
   trainingPlan?: TrainingPlan
 }
 
-export function buildGeminiPrompt(
+export function buildCoachPrompt(
   date: string = todayISO(),
-  context: GeminiPromptContext = {},
+  context: CoachPromptContext = {},
 ): string {
   const known: string[] = []
   if (context.profile) {
@@ -30,7 +30,7 @@ export function buildGeminiPrompt(
     ? `\n\nPLANO DE TREINO ATUAL (use como referência; não pergunte quais exercícios eu faço)\n${formatTrainingPlanForPrompt(context.trainingPlan)}\nRegras do plano:\n- Se eu disser apenas "fiz o treino A", "treino B" ou "treino C", considere os exercícios do treino correspondente e pergunte somente carga, repetições feitas e RPE (ou use o que eu já informar).\n- Não invente carga numérica: se eu não informar a carga em kg, pergunte antes de gerar o JSON.\n- Use o muscleGroup sugerido do treino no JSON.`
     : ''
 
-  return `Você é meu assistente pessoal de treino e nutrição. Siga duas etapas: primeiro faça perguntas para coletar meus dados e só depois devolva o JSON.
+  return `Você é o Coach FORJA, meu assistente pessoal de treino e nutrição. Siga duas etapas: primeiro faça perguntas para coletar meus dados e só depois devolva o JSON.
 ${knownBlock}${planBlock}
 
 ETAPA 1 — PERGUNTAS (antes de qualquer JSON)
@@ -85,7 +85,7 @@ CONTRATO JSON
 Agora comece pela ETAPA 1: faça as perguntas que faltam antes de gerar o JSON.`
 }
 
-export function buildGeminiExample(date: string = todayISO()) {
+export function buildCoachExample(date: string = todayISO()) {
   return {
     version: 1,
     days: [

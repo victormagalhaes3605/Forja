@@ -769,7 +769,7 @@ export function NutritionPage({ data }: { data: DataSnapshot }) {
                 <EmptyState
                   icon={<Utensils className="h-6 w-6" />}
                   title="Nenhum alimento registrado neste dia"
-                  description="Use o formulário acima ou importe o resumo do Gemini para preencher o diário."
+                  description="Use o formulário acima ou importe o resumo do Coach para preencher o diário."
                 />
               )}
             </div>

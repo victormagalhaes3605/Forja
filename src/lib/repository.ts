@@ -12,7 +12,7 @@ import type {
   WorkoutSession,
 } from '../types'
 import { DEFAULT_PROFILE } from './constants'
-import type { GeminiPayload } from './geminiParser'
+import type { CoachPayload } from './coachParser'
 import { createSeedSnapshot } from './seed'
 import { isSupabaseConfigured, supabase } from './supabase'
 import {
@@ -546,7 +546,7 @@ export const repo = {
     return mapCheckin(data as CheckinRow)
   },
 
-  async applyGeminiImport(payload: GeminiPayload): Promise<ImportResult> {
+  async applyCoachImport(payload: CoachPayload): Promise<ImportResult> {
     const result: ImportResult = { sessions: 0, exercises: 0, foods: 0, checkins: 0 }
     for (const day of payload.days) {
       if (day.exercises.length) {

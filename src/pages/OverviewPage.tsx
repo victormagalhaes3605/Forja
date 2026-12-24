@@ -100,9 +100,9 @@ export function OverviewPage({
         subtitle={`${dateLabelCap} · ${GOAL_LABELS[data.profile.goal]} · ${ACTIVITY_LABELS[data.profile.activityLevel]}`}
         actions={
           <>
-            <Button variant="secondary" onClick={() => onNavigate('gemini')}>
+            <Button variant="secondary" onClick={() => onNavigate('coach')}>
               <Sparkles className="h-4 w-4 text-lime-300" />
-              Atualizar via Gemini
+              Atualizar via Coach
             </Button>
             <Button onClick={() => onNavigate('load')}>
               <Plus className="h-4 w-4" />
@@ -284,7 +284,7 @@ export function OverviewPage({
             <EmptyState
               icon={<TrendingUp className="h-6 w-6" />}
               title="Nenhum treino registrado ainda"
-              description="Registre seu primeiro treino ou importe um resumo do Gemini para começar."
+              description="Registre seu primeiro treino ou importe um resumo do Coach para começar."
               action={
                 <Button size="sm" onClick={() => onNavigate('load')}>
                   <Plus className="h-3.5 w-3.5" />
@@ -380,7 +380,7 @@ export function OverviewPage({
       </div>
 
       <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-4 text-xs leading-relaxed text-zinc-500">
-        Dica: use a aba <span className="text-lime-300">Atualizar via Gemini</span> para colar o
+        Dica: use a aba <span className="text-lime-300">Atualizar via Coach</span> para colar o
         resumo do dia e importar treino + refeições de uma vez.
       </div>
     </div>

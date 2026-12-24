@@ -1,13 +1,13 @@
 ﻿# FORJA · Dashboard de Treino & Nutrição
 
-Dashboard web local-first para acompanhar **frequência na academia**, **progressão de carga** e **nutrição diária**, com um fluxo de **importação via Gemini** (colar texto/JSON → pré-visualizar diff → salvar) e estrutura pronta para automações por API/webhook.
+Dashboard web local-first para acompanhar **frequência na academia**, **progressão de carga** e **nutrição diária**, com um fluxo de **importação via Coach** (colar texto/JSON → pré-visualizar diff → salvar) e estrutura pronta para automações por API/webhook.
 
 - **Frontend:** Vite + React 18 + TypeScript + Tailwind CSS (dark mode, responsivo para desktop e mobile), instalável como **PWA**
 - **Gráficos:** Recharts
 - **Estado e validação:** TanStack Query + Zod
 - **Persistência:** Supabase (Postgres) com fallback automático para `localStorage`
 - **Autenticação:** Supabase Auth — e-mail e senha (Google temporariamente desativado), com dados isolados por usuário via RLS
-- **Testes:** Vitest (TMB/metas, 1RM, volume, streak e parser do Gemini)
+- **Testes:** Vitest (TMB/metas, 1RM, volume, streak e parser do Coach)
 - **CI:** GitHub Actions (typecheck, testes e build a cada push/PR)
 
 ---
@@ -25,7 +25,7 @@ Dashboard web local-first para acompanhar **frequência na academia**, **progres
 - Histórico por sessão: **carga máxima**, **carga média**, **1RM estimado (Epley)** e **variação percentual vs. sessão anterior**.
 - Gráfico de evolução e tabela de histórico.
 - Formulário rápido para registrar treino (data, grupo, exercício, carga, reps, séries, RPE, observações). Treinos do mesmo dia + grupo muscular são adicionados à mesma sessão.
-- **Plano de treino editável** (padrão ABC: Treino A costas/bíceps, Treino B peito/ombro/tríceps, Treino C MMII) exibido na página de cargas, com séries, repetições, cadência, descanso e aquecimento. O botão **Editar plano** permite adicionar/remover treinos e exercícios; o plano é salvo no perfil do usuário (metadata do Supabase Auth ou `localStorage`) e também é enviado ao assistente Gemini para reconhecer "treino A/B/C".
+- **Plano de treino editável** (padrão ABC: Treino A costas/bíceps, Treino B peito/ombro/tríceps, Treino C MMII) exibido na página de cargas, com séries, repetições, cadência, descanso e aquecimento. O botão **Editar plano** permite adicionar/remover treinos e exercícios; o plano é salvo no perfil do usuário (metadata do Supabase Auth ou `localStorage`) e também é enviado ao assistente Coach para reconhecer "treino A/B/C".
 
 ### 3. Nutrição diária
 - Perfil/objetivo: sexo, idade, peso, altura, atividade diária, objetivo (cutting, recomposição, manutenção, hipertrofia), piso mínimo personalizado e proteína g/kg opcionais.
@@ -38,11 +38,11 @@ Dashboard web local-first para acompanhar **frequência na academia**, **progres
 - Indicador claro do dia: quanto falta para o mínimo, quanto falta para o ideal ou superávit.
 - Diário por data com cadastro de alimentos (nome, refeição, horário, quantidade, kcal, proteína, carbo, gordura), edição e exclusão. O gráfico, o saldo e os macros **atualizam imediatamente** (update otimista do TanStack Query).
 
-### 4. Atualizar via Gemini
+### 4. Atualizar via Coach FORJA
 - Importador de texto/JSON: aceita JSON puro, bloco ` ```json ` ou texto com JSON no meio; normaliza aliases em português e unidades (`"100 kg"`, `"78,4 kg"`, `"9.000"` passos).
 - Pré-visualização do diff antes de salvar: sessões novas vs. mescladas, exercícios, séries, refeições, calorias, check-ins e avisos do parser.
 - Prompt modelo copiável (e JSON de exemplo para baixar) dentro do app.
-- Endpoint opcional: Supabase Edge Function `sync-gemini` autenticada por token (veja abaixo).
+- Endpoint opcional: Supabase Edge Function `sync-coach` autenticada por token (veja abaixo).
 
 ### 5. Dados
 - Seed inicial realista dos últimos 30 dias (treinos em 5 dias/semana com progressão de carga, 5 refeições/dia e check-ins).
@@ -53,7 +53,7 @@ Dashboard web local-first para acompanhar **frequência na academia**, **progres
 - Tela de login com **e-mail e senha**, **criar conta** e **esqueci minha senha**. O login com Google está temporariamente desativado (instruções de reativação abaixo).
 - Sessão persistente com renovação automática de token (fluxo PKCE).
 - Redefinição de senha por link enviado ao e-mail.
-- No primeiro acesso, um **onboarding em 2 etapas** coleta perfil (metas nutricionais) e tipo de treino (AB, ABC, ABCD, ABCDE, Full Body ou outro). Treino, refeições, sono e check-in do dia ficam para as atualizações via Gemini ou registro manual.
+- No primeiro acesso, um **onboarding em 2 etapas** coleta perfil (metas nutricionais) e tipo de treino (AB, ABC, ABCD, ABCDE, Full Body ou outro). Treino, refeições, sono e check-in do dia ficam para as atualizações via Coach ou registro manual.
 - Cada usuário só acessa os próprios treinos, refeições, check-ins e perfil nutricional (RLS por `auth.uid()`).
 - Avatar com nome/e-mail e botão **Sair** na sidebar, no header mobile e em **Dados & ajustes → Conta**.
 - Sem Supabase configurado, o app continua em modo local (sem login).
@@ -116,8 +116,8 @@ O workflow em `.github/workflows/ci.yml` roda `npm ci`, `npm run typecheck`, `np
 ```env
 VITE_SUPABASE_URL=https://seu-projeto.supabase.co
 VITE_SUPABASE_ANON_KEY=sua-chave-anon-publica   # ou sb_publishable_... (nova Publishable key)
-# Opcional — se vazio, o app monta <VITE_SUPABASE_URL>/functions/v1/sync-gemini
-VITE_GEMINI_SYNC_URL=
+# Opcional — se vazio, o app monta <VITE_SUPABASE_URL>/functions/v1/sync-coach
+VITE_COACH_SYNC_URL=
 ```
 
 4. Reinicie o `npm run dev`. O rodapé da sidebar deve mostrar **Fonte: Supabase**.
@@ -175,9 +175,9 @@ A camada de persistência fica em [`src/lib/repository.ts`](src/lib/repository.t
 
 ---
 
-## Edge Function `sync-gemini` (API/webhook opcional)
+## Edge Function `sync-coach` (API/webhook opcional)
 
-A função em [`supabase/functions/sync-gemini/index.ts`](supabase/functions/sync-gemini/index.ts) recebe o mesmo contrato JSON do importador, valida o token, mescla treinos por `(date, muscle_group)` e grava sessões, séries, refeições e check-ins usando a service role key. Como a função ignora RLS, os registros são gravados na conta indicada pelo secret `SYNC_USER_ID` (UUID do usuário em **Authentication → Users**).
+A função em [`supabase/functions/sync-coach/index.ts`](supabase/functions/sync-coach/index.ts) recebe o mesmo contrato JSON do importador, valida o token, mescla treinos por `(date, muscle_group)` e grava sessões, séries, refeições e check-ins usando a service role key. Como a função ignora RLS, os registros são gravados na conta indicada pelo secret `SYNC_USER_ID` (UUID do usuário em **Authentication → Users**). Enquanto `COACH_SYNC_TOKEN` não existir, a função aceita o token legado; defina o novo secret e remova o antigo para concluir a migração.
 
 ### Deploy
 
@@ -188,29 +188,29 @@ supabase link --project-ref SEU_PROJECT_REF
 
 # Token longo e aleatório que será enviado no header Authorization
 # SYNC_USER_ID = UUID do usuário dono dos dados (Authentication → Users)
-supabase secrets set GEMINI_SYNC_TOKEN=um-token-longo-e-aleatorio SYNC_USER_ID=00000000-0000-0000-0000-000000000000
+supabase secrets set COACH_SYNC_TOKEN=um-token-longo-e-aleatorio SYNC_USER_ID=00000000-0000-0000-0000-000000000000
 
 # --no-verify-jwt permite usar um token próprio em vez de um JWT do Supabase
-supabase functions deploy sync-gemini --no-verify-jwt
+supabase functions deploy sync-coach --no-verify-jwt
 ```
 
 `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` são injetados automaticamente pelo runtime. O endpoint fica:
 
 ```text
-POST https://SEU-PROJETO.supabase.co/functions/v1/sync-gemini
-Authorization: Bearer <GEMINI_SYNC_TOKEN>
+POST https://SEU-PROJETO.supabase.co/functions/v1/sync-coach
+Authorization: Bearer <COACH_SYNC_TOKEN>
 Content-Type: application/json
 ```
 
 ### Exemplo com curl
 
-Salve o JSON no arquivo `resumo-gemini.json` e execute:
+Salve o JSON no arquivo `resumo-coach.json` e execute:
 
 ```bash
-curl -X POST "https://SEU-PROJETO.supabase.co/functions/v1/sync-gemini" \
-  -H "Authorization: Bearer $GEMINI_SYNC_TOKEN" \
+curl -X POST "https://SEU-PROJETO.supabase.co/functions/v1/sync-coach" \
+  -H "Authorization: Bearer $COACH_SYNC_TOKEN" \
   -H "Content-Type: application/json" \
-  --data-binary @resumo-gemini.json
+  --data-binary @resumo-coach.json
 ```
 
 Resposta de sucesso:
@@ -226,7 +226,7 @@ Erros retornam `{ "error": "..." }` com status `400` (payload inválido), `401` 
 
 ---
 
-## Contrato JSON do importador Gemini
+## Contrato JSON do importador Coach
 
 O contrato é versionado e vive em `days[]`. Um único dia na raiz do objeto também é aceito, assim como um array de dias.
 
@@ -309,22 +309,24 @@ O contrato é versionado e vive em `days[]`. Um único dia na raiz do objeto tam
 - Aceita refeições agrupadas por refeição: `"meals": { "Almoço": [ ... ] }`.
 - Itens inválidos geram **avisos** e são ignorados; se nada válido restar, a importação é bloqueada com mensagem de erro.
 - Validação final com **Zod** antes da pré-visualização.
-- O prompt modelo completo, pronto para copiar, fica na aba **Atualizar via Gemini** e é gerado por [`src/lib/prompt.ts`](src/lib/prompt.ts). Ele já inclui o perfil e o tipo de treino do usuário e instrui o Gemini a **fazer perguntas antes do JSON** (treino, refeições, sono e passos) e só devolver o JSON quando os dados forem respondidos (ou se você pedir "pode gerar").
+- O prompt modelo completo, pronto para copiar, fica na aba **Atualizar via Coach** e é gerado por [`src/lib/prompt.ts`](src/lib/prompt.ts). Ele já inclui o perfil e o tipo de treino do usuário e instrui o Coach a **fazer perguntas antes do JSON** (treino, refeições, sono e passos) e só devolver o JSON quando os dados forem respondidos (ou se você pedir "pode gerar").
 
-### Assistente Gemini integrado (chat)
+### Coach FORJA integrado (chat)
 
-A aba **Atualizar via Gemini** também tem um chat que dispensa copiar/colar: o app envia a conversa para a Edge Function `gemini`, que guarda a chave do Google e valida o JWT do usuário.
+A aba **Coach FORJA** também tem um chat que dispensa copiar/colar: o app envia a conversa para a Edge Function `coach`, que guarda a chave do Google e valida o JWT do usuário.
 
 ```bash
-supabase secrets set GEMINI_API_KEY=sua-chave-do-google-ai-studio
-supabase functions deploy gemini
-# opcional: trocar o modelo (padrão gemini-3.5-flash-lite)
-supabase secrets set GEMINI_MODEL=gemini-3.5-flash-lite
-# opcional: modelo alternativo usado se o principal falhar (padrão gemini-flash-latest)
-supabase secrets set GEMINI_FALLBACK_MODEL=gemini-flash-latest
+supabase secrets set COACH_API_KEY=sua-chave-do-google-ai-studio
+supabase functions deploy coach
+# opcional: trocar o modelo principal
+supabase secrets set COACH_MODEL=<id-do-modelo-google>
+# opcional: modelo alternativo usado se o principal falhar
+supabase secrets set COACH_FALLBACK_MODEL=<id-do-modelo-alternativo>
 ```
 
-No app, a aba Gemini abre uma tela dedicada de chat em tela cheia (estilo Gemini, na paleta escura/lima do FORJA): escreva a mensagem, escolha uma sugestão ou toque no microfone para gravar um áudio de até 60 segundos. O áudio é convertido no navegador para WAV mono 16 kHz e enviado ao Gemini como `inlineData`, então funciona em qualquer navegador moderno (Chrome, Edge, Safari, Firefox) com permissão de microfone em HTTPS/localhost. Enquanto uma resposta não chega, o campo, o microfone e o botão de enviar ficam bloqueados (evita envios duplicados). Quando o Gemini devolver o JSON, abre automaticamente a **pré-visualização** para revisar treinos, refeições e check-in antes de clicar em **Salvar no dashboard**. O botão **Colar JSON** abre o modo manual, o prompt modelo e os detalhes de API/webhook. A Edge Function valida formato/tamanho dos áudios (limite de ~3,5 MB em base64 por áudio e ~8 MB por conversa), tenta novamente em erros temporários (429/5xx/404) e usa `GEMINI_FALLBACK_MODEL` se o modelo principal falhar; após uma falha, use **Tentar novamente** ou **Nova conversa**. A chave nunca vai para o frontend.
+Migração de secrets: enquanto `COACH_API_KEY` não existir, a função aceita o secret legado da chave. Defina `COACH_API_KEY` e remova o secret antigo para concluir a migração.
+
+No app, a aba Coach FORJA abre uma tela dedicada de chat em tela cheia (na paleta escura/lima do FORJA): escreva a mensagem, escolha uma sugestão ou toque no microfone para gravar um áudio de até 60 segundos. O áudio é convertido no navegador para WAV mono 16 kHz e enviado ao Coach como `inlineData`, então funciona em qualquer navegador moderno (Chrome, Edge, Safari, Firefox) com permissão de microfone em HTTPS/localhost. Enquanto uma resposta não chega, o campo, o microfone e o botão de enviar ficam bloqueados (evita envios duplicados). Quando o Coach devolver o JSON, abre automaticamente a **pré-visualização** para revisar treinos, refeições e check-in antes de clicar em **Salvar no dashboard**. O botão **Colar JSON** abre o modo manual, o prompt modelo e os detalhes de API/webhook. A Edge Function valida formato/tamanho dos áudios (limite de ~3,5 MB em base64 por áudio e ~8 MB por conversa), tenta novamente em erros temporários (429/5xx/404) e usa `COACH_FALLBACK_MODEL` se o modelo principal falhar; após uma falha, use **Tentar novamente** ou **Nova conversa**. A chave nunca vai para o frontend.
 
 ### Como o diff é aplicado
 
@@ -364,7 +366,7 @@ npm test
 
 Cobertura atual:
 - [`src/lib/calculations.test.ts`](src/lib/calculations.test.ts): TMB masculina/feminina, TDEE, metas por objetivo, piso customizado, macros, saldo calórico, 1RM Epley, volume e streak.
-- [`src/lib/geminiParser.test.ts`](src/lib/geminiParser.test.ts): extração de JSON em markdown/texto, contrato oficial, aliases em português com unidades, refeições agrupadas, dia único, avisos, erros e preview do diff.
+- [`src/lib/coachParser.test.ts`](src/lib/coachParser.test.ts): extração de JSON em markdown/texto, contrato oficial, aliases em português com unidades, refeições agrupadas, dia único, avisos, erros e preview do diff.
 
 ---
 
@@ -385,15 +387,16 @@ Cobertura atual:
 │  │  ├─ calculations.ts       # funções puras de TMB/metas/1RM/volume
 │  │  ├─ constants.ts          # labels, multiplicadores, biblioteca de exercícios
 │  │  ├─ dates.ts              # helpers date-fns (pt-BR)
-│  │  ├─ geminiParser.ts       # extração + normalização + Zod + preview do diff
+│  │  ├─ coach.ts               # cliente do chat (texto + áudio) da Edge Function coach
+│  │  ├─ coachParser.ts       # extração + normalização + Zod + preview do diff
 │  │  ├─ prompt.ts             # prompt modelo e JSON de exemplo
 │  │  ├─ repository.ts         # Supabase ou localStorage (mesma interface)
 │  │  ├─ seed.ts               # gerador determinístico dos últimos 30 dias
 │  │  ├─ status.ts             # mensagens de saldo calórico do dia
 │  │  ├─ supabase.ts           # client condicional às variáveis de ambiente
 │  │  ├─ utils.ts              # cn, formatação pt-BR, percentuais
-│  │  └─ voice.ts              # gravação e conversão de áudio (WAV 16 kHz) para o Gemini
-│  ├─ pages/                   # Login, ResetPassword, Overview, Calendar, Load, Nutrition, Gemini, Settings
+│  │  └─ voice.ts              # gravação e conversão de áudio (WAV 16 kHz) para o Coach
+│  ├─ pages/                   # Login, ResetPassword, Overview, Calendar, Load, Nutrition, Coach, Settings
 │  ├─ types/index.ts
 │  ├─ App.tsx
 │  ├─ main.tsx
@@ -401,8 +404,8 @@ Cobertura atual:
 ├─ supabase/
 │  ├─ schema.sql               # tabelas, índices, constraints e RLS
 │  └─ functions/
-│     ├─ gemini/index.ts       # proxy autenticado do Gemini (texto + áudio)
-│     └─ sync-gemini/index.ts
+│     ├─ coach/index.ts       # proxy autenticado do Coach (texto + áudio)
+│     └─ sync-coach/index.ts
 ├─ .env.example
 ├─ index.html
 ├─ tailwind.config.js
@@ -419,6 +422,6 @@ Cobertura atual:
 - **Login social redireciona para localhost errado:** ajuste **Site URL** e **Redirect URLs** em **Authentication → URL Configuration**.
 - **Voltar ao modo local sem login:** remova as variáveis do Supabase (ou renomeie `.env.local`) e reinicie. Os dados locais ficam no `localStorage` daquele navegador/origem.
 - **Seed não aparece no Supabase:** o seed automático só ocorre no modo local. Entre e use **Dados & ajustes → Recarregar dados de exemplo**.
-- **Edge Function retorna 401/500:** confira `Authorization: Bearer <GEMINI_SYNC_TOKEN>`, se os secrets `GEMINI_SYNC_TOKEN` e `SYNC_USER_ID` (UUID válido) foram definidos e se o deploy usou `--no-verify-jwt`.
-- **Importação do Gemini rejeitada:** copie o **prompt modelo** na aba do Gemini, gere novamente a resposta e verifique se o JSON começa com `{` ou `[`.
+- **Edge Function retorna 401/500:** confira `Authorization: Bearer <COACH_SYNC_TOKEN>`, se os secrets `COACH_SYNC_TOKEN` e `SYNC_USER_ID` (UUID válido) foram definidos e se o deploy usou `--no-verify-jwt`.
+- **Importação do Coach rejeitada:** copie o **prompt modelo** na aba do Coach FORJA, gere novamente a resposta e verifique se o JSON começa com `{` ou `[`.
 

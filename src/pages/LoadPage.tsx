@@ -269,7 +269,7 @@ export function LoadPage({ data }: { data: DataSnapshot }) {
 
         <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
           Este plano também é enviado ao assistente na aba{' '}
-          <span className="text-lime-300">Atualizar via Gemini</span>: basta dizer qual treino você
+          <span className="text-lime-300">Atualizar via Coach</span>: basta dizer qual treino você
           fez (A, B ou C) que ele usa os exercícios certos.
         </p>
       </Card>
@@ -460,7 +460,7 @@ export function LoadPage({ data }: { data: DataSnapshot }) {
               <EmptyState
                 icon={<TrendingUp className="h-6 w-6" />}
                 title={`Sem histórico para ${selectedExercise}`}
-                description="Registre uma sessão no formulário ao lado ou importe um treino pelo Gemini para começar a acompanhar a evolução."
+                description="Registre uma sessão no formulário ao lado ou importe um treino pelo Coach para começar a acompanhar a evolução."
               />
             )}
           </Card>

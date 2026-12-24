@@ -1,16 +1,19 @@
-// FORJA · Edge Function: POST /functions/v1/gemini
+// FORJA · Edge Function: POST /functions/v1/coach
 //
-// Proxy autenticado para a API do Google Gemini. O frontend envia o histórico
-// da conversa e recebe o texto gerado; a GEMINI_API_KEY fica somente nos secrets
-// da função e nunca no bundle do app.
+// Proxy autenticado para a API do Google AI Studio (Generative Language API).
+// O frontend envia o histórico da conversa e recebe o texto gerado; a
+// COACH_API_KEY fica somente nos secrets da função e nunca no bundle do app.
 //
 // Deploy:
-//   supabase secrets set GEMINI_API_KEY=sua-chave-do-google-ai-studio
-//   supabase functions deploy gemini
+//   supabase secrets set COACH_API_KEY=sua-chave-do-google-ai-studio
+//   supabase functions deploy coach
 //
 // Opcional:
-//   supabase secrets set GEMINI_MODEL=gemini-3.5-flash-lite
-//   supabase secrets set GEMINI_FALLBACK_MODEL=gemini-flash-latest
+//   supabase secrets set COACH_MODEL=gemini-3.5-flash-lite
+//   supabase secrets set COACH_FALLBACK_MODEL=gemini-flash-latest
+//
+// Migração: enquanto COACH_API_KEY não existir, a função usa o secret legado
+// GEMINI_API_KEY. Defina COACH_API_KEY e remova o secret antigo depois.
 //
 // O SUPABASE_URL e o SUPABASE_ANON_KEY são injetados automaticamente pelo
 // runtime de Edge Functions do Supabase.
@@ -99,7 +102,7 @@ function normalizeMessages(value: unknown): ChatMessage[] | string {
   return messages
 }
 
-interface GeminiResult {
+interface CoachResult {
   candidates?: Array<{
     content?: { parts?: Array<{ text?: string }> }
     finishReason?: string
@@ -107,7 +110,7 @@ interface GeminiResult {
   promptFeedback?: { blockReason?: string }
 }
 
-function extractText(result: GeminiResult): string {
+function extractText(result: CoachResult): string {
   return (
     result.candidates?.[0]?.content?.parts
       ?.map((part) => part.text ?? '')
@@ -136,7 +139,7 @@ async function requestModel(
       },
     )
   } catch {
-    return { ok: false, status: 502, detail: 'Falha de conexão com a API do Gemini.', retryable: true }
+    return { ok: false, status: 502, detail: 'Falha de conexão com a API do Coach.', retryable: true }
   }
 
   if (!response.ok) {
@@ -149,18 +152,18 @@ async function requestModel(
     }
   }
 
-  let result: GeminiResult
+  let result: CoachResult
   try {
-    result = (await response.json()) as GeminiResult
+    result = (await response.json()) as CoachResult
   } catch {
-    return { ok: false, status: 502, detail: 'Resposta inválida da API do Gemini.', retryable: true }
+    return { ok: false, status: 502, detail: 'Resposta inválida da API do Coach.', retryable: true }
   }
 
   const text = extractText(result)
   if (!text) {
     const reason =
       result.promptFeedback?.blockReason ?? result.candidates?.[0]?.finishReason ?? 'resposta vazia'
-    return { ok: false, status: 502, detail: `O Gemini não retornou texto (${reason}).`, retryable: true }
+    return { ok: false, status: 502, detail: `O Coach não retornou texto (${reason}).`, retryable: true }
   }
 
   return { ok: true, text, model }
@@ -174,12 +177,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json({ error: 'Método não permitido. Use POST.' }, 405)
   }
 
-  const apiKey = Deno.env.get('GEMINI_API_KEY')
+  const apiKey = Deno.env.get('COACH_API_KEY') ?? Deno.env.get('GEMINI_API_KEY')
   if (!apiKey) {
     return json(
       {
         error:
-          'GEMINI_API_KEY não configurada na Edge Function. Rode: supabase secrets set GEMINI_API_KEY=...',
+          'COACH_API_KEY não configurada na Edge Function. Rode: supabase secrets set COACH_API_KEY=...',
       },
       500,
     )
@@ -225,8 +228,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
       ? payload.system.slice(0, MAX_SYSTEM_CHARS)
       : undefined
   const jsonMode = payload.json === true
-  const primaryModel = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite'
-  const fallbackModel = Deno.env.get('GEMINI_FALLBACK_MODEL') || 'gemini-flash-latest'
+  const primaryModel = Deno.env.get('COACH_MODEL') || 'gemini-3.5-flash-lite'
+  const fallbackModel = Deno.env.get('COACH_FALLBACK_MODEL') || 'gemini-flash-latest'
   const models = [primaryModel, fallbackModel].filter(
     (model, index, list) => model && list.indexOf(model) === index,
   )
@@ -285,7 +288,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json(
       {
         error:
-          'O Gemini está com alta demanda no momento. Aguarde alguns segundos e tente novamente.',
+          'O Coach está com alta demanda no momento. Aguarde alguns segundos e tente novamente.',
       },
       503,
     )
@@ -293,7 +296,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   return json(
     {
-      error: `A API do Gemini retornou ${lastStatus}.`,
+      error: `A API do Google retornou ${lastStatus}.`,
       detail: lastDetail || null,
     },
     502,

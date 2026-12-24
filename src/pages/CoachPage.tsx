@@ -26,14 +26,14 @@ import { useDbActions } from '../hooks/useData'
 import { setVolume } from '../lib/calculations'
 import { FALLBACK_MUSCLE_STYLE, MUSCLE_STYLES } from '../lib/constants'
 import { formatLongDate, todayISO } from '../lib/dates'
-import { askGemini, type GeminiChatMessage } from '../lib/gemini'
+import { askCoach, type CoachChatMessage } from '../lib/coach'
 import {
   buildImportPreview,
-  parseGeminiInput,
-  type GeminiParseResult,
+  parseCoachInput,
+  type CoachParseResult,
   type ImportPreview,
-} from '../lib/geminiParser'
-import { buildGeminiExample, buildGeminiPrompt } from '../lib/prompt'
+} from '../lib/coachParser'
+import { buildCoachExample, buildCoachPrompt } from '../lib/prompt'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { cn, formatNumber } from '../lib/utils'
 import {
@@ -87,7 +87,7 @@ function PreviewDetails({
   parsed,
   preview,
 }: {
-  parsed: GeminiParseResult
+  parsed: CoachParseResult
   preview: ImportPreview
 }) {
   return (
@@ -278,19 +278,19 @@ function PreviewDetails({
   )
 }
 
-export function GeminiPage({ data }: { data: DataSnapshot }) {
+export function CoachPage({ data }: { data: DataSnapshot }) {
   const actions = useDbActions()
   const { user } = useAuth()
   const { addToast } = useToast()
   const today = todayISO()
 
   const [text, setText] = useState('')
-  const [parsed, setParsed] = useState<GeminiParseResult | null>(null)
+  const [parsed, setParsed] = useState<CoachParseResult | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
   const [manualOpen, setManualOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
 
-  const [chatMessages, setChatMessages] = useState<GeminiChatMessage[]>([])
+  const [chatMessages, setChatMessages] = useState<CoachChatMessage[]>([])
   const [chatInput, setChatInput] = useState('')
   const [chatBusy, setChatBusy] = useState(false)
   const [chatError, setChatError] = useState<string | null>(null)
@@ -320,14 +320,14 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       : ''
   const prompt = useMemo(
     () =>
-      buildGeminiPrompt(today, {
+      buildCoachPrompt(today, {
         profile: data.profile,
         trainingSplit,
         trainingPlan: data.plan,
       }),
     [today, data.profile, data.plan, trainingSplit],
   )
-  const exampleJson = useMemo(() => JSON.stringify(buildGeminiExample(today), null, 2), [today])
+  const exampleJson = useMemo(() => JSON.stringify(buildCoachExample(today), null, 2), [today])
   const preview = useMemo(
     () => (parsed ? buildImportPreview(parsed.payload, data) : null),
     [parsed, data],
@@ -364,15 +364,15 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
 
   const env = import.meta.env as Record<string, string | undefined>
   const syncUrl =
-    env.VITE_GEMINI_SYNC_URL ||
+    env.VITE_COACH_SYNC_URL ||
     (env.VITE_SUPABASE_URL
-      ? `${env.VITE_SUPABASE_URL.replace(/\/$/, '')}/functions/v1/sync-gemini`
+      ? `${env.VITE_SUPABASE_URL.replace(/\/$/, '')}/functions/v1/sync-coach`
       : '')
-  const endpointDisplay = syncUrl || 'Configure VITE_SUPABASE_URL ou VITE_GEMINI_SYNC_URL'
-  const curlExample = `curl -X POST "${syncUrl || 'https://SEU-PROJETO.supabase.co/functions/v1/sync-gemini'}" \\
-  -H "Authorization: Bearer $GEMINI_SYNC_TOKEN" \\
+  const endpointDisplay = syncUrl || 'Configure VITE_SUPABASE_URL ou VITE_COACH_SYNC_URL'
+  const curlExample = `curl -X POST "${syncUrl || 'https://SEU-PROJETO.supabase.co/functions/v1/sync-coach'}" \\
+  -H "Authorization: Bearer $COACH_SYNC_TOKEN" \\
   -H "Content-Type: application/json" \\
-  --data-binary @resumo-gemini.json`
+  --data-binary @resumo-coach.json`
 
   const copy = async (value: string, label: string) => {
     try {
@@ -386,11 +386,11 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
   const handleAnalyze = () => {
     if (!text.trim()) {
       setParsed(null)
-      setParseError('Cole o resumo ou JSON gerado pelo Gemini antes de analisar.')
+      setParseError('Cole o resumo ou JSON gerado pelo Coach antes de analisar.')
       return
     }
     try {
-      const result = parseGeminiInput(text)
+      const result = parseCoachInput(text)
       setParsed(result)
       setParseError(null)
       setManualOpen(false)
@@ -413,7 +413,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
   const applyReply = (reply: string): boolean => {
     if (!reply.includes('"days"')) return false
     try {
-      const result = parseGeminiInput(reply)
+      const result = parseCoachInput(reply)
       const cleaned = reply
         .trim()
         .replace(/^```(?:json)?\s*/i, '')
@@ -429,17 +429,17 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
     }
   }
 
-  const runChat = async (messages: GeminiChatMessage[]): Promise<string | null> => {
+  const runChat = async (messages: CoachChatMessage[]): Promise<string | null> => {
     if (chatLockRef.current) return null
     if (!isSupabaseConfigured) {
-      setChatError('O assistente precisa do Supabase configurado e da Edge Function gemini publicada.')
+      setChatError('O assistente precisa do Supabase configurado e da Edge Function coach publicada.')
       return null
     }
     chatLockRef.current = true
     setChatBusy(true)
     setChatError(null)
     try {
-      const reply = await askGemini(messages, { system: prompt })
+      const reply = await askCoach(messages, { system: prompt })
       const handled = applyReply(reply.text)
       const displayText = handled
         ? 'Relatório pronto! Revise a pré-visualização e confirme para atualizar seu dashboard.'
@@ -447,7 +447,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       setChatMessages([...messages, { role: 'model', text: displayText }])
       return reply.text
     } catch (error) {
-      setChatError(error instanceof Error ? error.message : 'Não foi possível falar com o Gemini.')
+      setChatError(error instanceof Error ? error.message : 'Não foi possível falar com o Coach.')
       return null
     } finally {
       chatLockRef.current = false
@@ -468,7 +468,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
     ) {
       return
     }
-    const next: GeminiChatMessage[] = [...chatMessages, { role: 'user', text: clean }]
+    const next: CoachChatMessage[] = [...chatMessages, { role: 'user', text: clean }]
     setChatMessages(next)
     setChatInput('')
     setParsed(null)
@@ -621,7 +621,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
             }
             const caption = captionRef.current
             captionRef.current = ''
-            const nextMessages: GeminiChatMessage[] = [
+            const nextMessages: CoachChatMessage[] = [
               ...chatMessages,
               {
                 role: 'user',
@@ -713,7 +713,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
 
   const handleSave = () => {
     if (!parsed) return
-    actions.importGemini.mutate(parsed.payload, {
+    actions.importCoach.mutate(parsed.payload, {
       onSuccess: () => {
         setText('')
         setParsed(null)
@@ -731,7 +731,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `gemini-exemplo-${today}.json`
+    anchor.download = `coach-exemplo-${today}.json`
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
@@ -761,7 +761,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       ? 'Preparando áudio...'
       : awaitingReply
         ? chatBusy
-          ? 'Aguardando resposta do Gemini...'
+          ? 'Aguardando resposta do Coach...'
           : 'Resposta não chegou. Use Tentar novamente ou Nova conversa.'
         : 'Pergunte ou conte o que você fez hoje...'
 
@@ -848,12 +848,12 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
         >
           <ClipboardList className="h-4 w-4" />
         </button>
-        <label htmlFor="gemini-composer" className="sr-only">
-          Mensagem para o Gemini
+        <label htmlFor="coach-composer" className="sr-only">
+          Mensagem para o Coach
         </label>
         <textarea
           ref={composerRef}
-          id="gemini-composer"
+          id="coach-composer"
           rows={1}
           value={chatInput}
           onChange={(event) => setChatInput(event.target.value)}
@@ -903,7 +903,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
               : awaitingReply && !chatBusy
                 ? 'Última mensagem sem resposta. Use Tentar novamente ou Nova conversa.'
                 : chatBusy
-                  ? 'Gemini está pensando...'
+                  ? 'Coach está pensando...'
                   : 'Enter envia · Shift+Enter quebra linha · microfone grava áudio'}
         </span>
         <span className="hidden sm:inline">Nada é salvo sem sua confirmação</span>
@@ -926,7 +926,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
           </span>
           <div className="min-w-0 leading-none">
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              Gemini
+              Coach
               <span className="rounded-full border border-lime-400/20 bg-lime-400/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-lime-300">
                 FORJA
               </span>
@@ -972,7 +972,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
               </span>
             </h1>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-zinc-500">
-              Conte por texto ou áudio o treino, as refeições, o sono ou os passos de hoje. O Gemini
+              Conte por texto ou áudio o treino, as refeições, o sono ou os passos de hoje. O Coach
               monta o resumo e você revisa a pré-visualização antes de salvar.
             </p>
 
@@ -980,9 +980,9 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
 
             {!isSupabaseConfigured ? (
               <div className="mx-auto mt-4 max-w-2xl rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] px-4 py-3 text-left text-xs leading-relaxed text-amber-200">
-                O chat usa a Edge Function <code className="text-amber-100">gemini</code>. Configure o
+                O chat usa a Edge Function <code className="text-amber-100">coach</code>. Configure o
                 Supabase, publique a função e defina o secret{' '}
-                <code className="text-amber-100">GEMINI_API_KEY</code> para habilitar. O botão de
+                <code className="text-amber-100">COACH_API_KEY</code> para habilitar. O botão de
                 colar JSON manual continua funcionando.
               </div>
             ) : (
@@ -1055,7 +1055,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
                   >
                     {message.role === 'model' ? (
                       <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                        Gemini
+                        Coach
                       </div>
                     ) : null}
                     {message.audio ? (
@@ -1088,13 +1088,13 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
                   </span>
                   <div className="pt-1">
                     <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                      Gemini
+                      Coach
                     </div>
                     <div className="flex items-center gap-1.5 py-1 text-xs text-zinc-500">
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-lime-400/80" />
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-lime-400/60 [animation-delay:150ms]" />
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-lime-400/40 [animation-delay:300ms]" />
-                      <span className="ml-1">Gemini está pensando...</span>
+                      <span className="ml-1">Coach está pensando...</span>
                     </div>
                   </div>
                 </div>
@@ -1108,10 +1108,10 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
                   <div className="min-w-0 flex-1 rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-xs leading-relaxed text-red-300">
                     <div className="font-semibold text-red-200">Erro no assistente</div>
                     <div className="mt-0.5 opacity-90">{chatError}</div>
-                    {/Edge Function|GEMINI_API_KEY|Supabase|secret/i.test(chatError) ? (
+                    {/Edge Function|COACH_API_KEY|Supabase|secret/i.test(chatError) ? (
                       <div className="mt-1.5 text-red-300/70">
-                        Confira se a Edge Function <code>gemini</code> foi publicada e se o secret{' '}
-                        <code>GEMINI_API_KEY</code> está definido.
+                        Confira se a Edge Function <code>coach</code> foi publicada e se o secret{' '}
+                        <code>COACH_API_KEY</code> está definido.
                       </div>
                     ) : null}
                     {awaitingReply && !chatBusy ? (
@@ -1159,16 +1159,16 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       >
         <div className="space-y-4">
           <div>
-            <label htmlFor="gemini-input" className="sr-only">
-              Resumo ou JSON gerado pelo Gemini
+            <label htmlFor="coach-input" className="sr-only">
+              Resumo ou JSON gerado pelo Coach
             </label>
             <Textarea
-              id="gemini-input"
+              id="coach-input"
               rows={10}
               value={text}
               onChange={(event) => setText(event.target.value)}
               spellCheck={false}
-              placeholder={`Cole aqui o JSON do Gemini. Exemplo:\n{\n  "version": 1,\n  "days": [\n    {\n      "date": "${today}",\n      "muscleGroup": "Peito & Tríceps",\n      "exercises": [{ "exercise": "Supino Reto", "weight": 80, "reps": 8, "sets": 4, "rpe": 8.5 }],\n      "meals": [{ "name": "Frango grelhado", "meal": "Almoço", "calories": 300, "protein": 55, "carbs": 0, "fat": 7 }]\n    }\n  ]\n}`}
+              placeholder={`Cole aqui o JSON do Coach. Exemplo:\n{\n  "version": 1,\n  "days": [\n    {\n      "date": "${today}",\n      "muscleGroup": "Peito & Tríceps",\n      "exercises": [{ "exercise": "Supino Reto", "weight": 80, "reps": 8, "sets": 4, "rpe": 8.5 }],\n      "meals": [{ "name": "Frango grelhado", "meal": "Almoço", "calories": 300, "protein": 55, "carbs": 0, "fat": 7 }]\n    }\n  ]\n}`}
               className="min-h-[220px] font-mono text-xs leading-relaxed"
             />
           </div>
@@ -1191,7 +1191,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
                 <div className="font-semibold">Não foi possível interpretar</div>
                 <div className="mt-0.5 opacity-90">{parseError}</div>
                 <div className="mt-1.5 text-red-300/70">
-                  Dica: copie o prompt modelo abaixo e peça ao Gemini para responder somente com JSON
+                  Dica: copie o prompt modelo abaixo e peça ao Coach para responder somente com JSON
                   válido.
                 </div>
               </div>
@@ -1203,7 +1203,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
               Prompt modelo (alternativa manual)
             </summary>
             <p className="mt-2 leading-relaxed text-zinc-500">
-              Copie o prompt e use em outra conversa do Gemini; depois cole a resposta aqui. O prompt
+              Copie o prompt e use em outra conversa do Coach; depois cole a resposta aqui. O prompt
               já inclui seu perfil, tipo de treino e plano.
             </p>
             <pre className="mt-3 max-h-[260px] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/[0.06] bg-ink-950/70 p-3 font-mono text-[11px] leading-relaxed text-zinc-300">
@@ -1254,7 +1254,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
                 <p className="mt-1.5">
                   Envie o header{' '}
                   <code className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] text-zinc-200">
-                    Authorization: Bearer &lt;GEMINI_SYNC_TOKEN&gt;
+                    Authorization: Bearer &lt;COACH_SYNC_TOKEN&gt;
                   </code>
                   . O token fica somente nos secrets da Edge Function e nunca no frontend.
                 </p>
@@ -1305,13 +1305,13 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
               <Button
                 variant="secondary"
                 onClick={dismissUpdate}
-                disabled={actions.importGemini.isPending}
+                disabled={actions.importCoach.isPending}
               >
                 Descartar
               </Button>
-              <Button onClick={handleSave} disabled={actions.importGemini.isPending}>
+              <Button onClick={handleSave} disabled={actions.importCoach.isPending}>
                 <Check className="h-4 w-4" />
-                {actions.importGemini.isPending ? 'Salvando...' : 'Salvar no dashboard'}
+                {actions.importCoach.isPending ? 'Salvando...' : 'Salvar no dashboard'}
               </Button>
             </>
           }

@@ -4,7 +4,7 @@ import { round } from './utils'
 import { toISODate, todayISO } from './dates'
 import { isValid, parseISO } from 'date-fns'
 
-export interface GeminiExercise {
+export interface CoachExercise {
   exercise: string
   weight: number
   reps: number
@@ -12,7 +12,7 @@ export interface GeminiExercise {
   rpe: number | null
 }
 
-export interface GeminiMeal {
+export interface CoachMeal {
   name: string
   meal: string
   time: string
@@ -23,29 +23,29 @@ export interface GeminiMeal {
   fat: number
 }
 
-export interface GeminiCheckin {
+export interface CoachCheckin {
   weightKg: number | null
   sleepHours: number | null
   steps: number | null
   notes: string
 }
 
-export interface GeminiDay {
+export interface CoachDay {
   date: string
   muscleGroup: string
   notes: string
-  exercises: GeminiExercise[]
-  meals: GeminiMeal[]
-  checkin: GeminiCheckin | null
+  exercises: CoachExercise[]
+  meals: CoachMeal[]
+  checkin: CoachCheckin | null
 }
 
-export interface GeminiPayload {
+export interface CoachPayload {
   version: number
-  days: GeminiDay[]
+  days: CoachDay[]
 }
 
-export interface GeminiParseResult {
-  payload: GeminiPayload
+export interface CoachParseResult {
+  payload: CoachPayload
   warnings: string[]
 }
 
@@ -197,7 +197,7 @@ function normalizeDate(value: unknown, warnings: string[]): string {
 
 export function extractJson(text: string): unknown {
   const trimmed = text.trim()
-  if (!trimmed) throw new Error('Cole o JSON ou o resumo gerado pelo Gemini.')
+  if (!trimmed) throw new Error('Cole o JSON ou o resumo gerado pelo Coach.')
 
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
   const candidate = fenced ? fenced[1].trim() : trimmed
@@ -243,7 +243,7 @@ export function extractJson(text: string): unknown {
   }
 }
 
-function normalizeExercise(raw: unknown): GeminiExercise | null {
+function normalizeExercise(raw: unknown): CoachExercise | null {
   const record = asRecord(raw)
   if (!record) return null
   const exercise = toText(pick(record, ['exercise', 'exercicio', 'name', 'nome', 'lift']))
@@ -261,7 +261,7 @@ function normalizeExercise(raw: unknown): GeminiExercise | null {
   }
 }
 
-function normalizeMeal(raw: unknown, fallbackMeal?: string): GeminiMeal | null {
+function normalizeMeal(raw: unknown, fallbackMeal?: string): CoachMeal | null {
   const record = asRecord(raw)
   if (!record) return null
   const name = toText(pick(record, ['name', 'nome', 'food', 'alimento', 'item', 'descricao']))
@@ -286,8 +286,8 @@ function normalizeMeal(raw: unknown, fallbackMeal?: string): GeminiMeal | null {
   }
 }
 
-function flattenMeals(raw: unknown, warnings: string[]): GeminiMeal[] {
-  const meals: GeminiMeal[] = []
+function flattenMeals(raw: unknown, warnings: string[]): CoachMeal[] {
+  const meals: CoachMeal[] = []
   if (Array.isArray(raw)) {
     raw.forEach((item) => {
       const meal = normalizeMeal(item)
@@ -313,7 +313,7 @@ function flattenMeals(raw: unknown, warnings: string[]): GeminiMeal[] {
   return meals
 }
 
-function normalizeCheckin(raw: unknown): GeminiCheckin | null {
+function normalizeCheckin(raw: unknown): CoachCheckin | null {
   const record = asRecord(raw)
   if (!record) return null
   const weightKg = toNumber(pick(record, ['weightKg', 'weight_kg', 'pesoKg', 'peso', 'weight']))
@@ -330,7 +330,7 @@ function normalizeCheckin(raw: unknown): GeminiCheckin | null {
   }
 }
 
-function normalizeDay(raw: unknown, warnings: string[], index: number): GeminiDay | null {
+function normalizeDay(raw: unknown, warnings: string[], index: number): CoachDay | null {
   const record = asRecord(raw)
   if (!record) {
     warnings.push(`Registro ${index + 1} ignorado: não é um objeto.`)
@@ -358,7 +358,7 @@ function normalizeDay(raw: unknown, warnings: string[], index: number): GeminiDa
     else exercisesRaw = []
   }
 
-  const exercises: GeminiExercise[] = []
+  const exercises: CoachExercise[] = []
   if (Array.isArray(exercisesRaw)) {
     exercisesRaw.forEach((item) => {
       const exercise = normalizeExercise(item)
@@ -384,7 +384,7 @@ function normalizeDay(raw: unknown, warnings: string[], index: number): GeminiDa
   return { date, muscleGroup, notes, exercises, meals, checkin }
 }
 
-export function parseGeminiJson(raw: unknown): GeminiParseResult {
+export function parseCoachJson(raw: unknown): CoachParseResult {
   const warnings: string[] = []
   let daysRaw: unknown[]
 
@@ -401,7 +401,7 @@ export function parseGeminiJson(raw: unknown): GeminiParseResult {
 
   const days = daysRaw
     .map((item, index) => normalizeDay(item, warnings, index))
-    .filter((item): item is GeminiDay => item !== null)
+    .filter((item): item is CoachDay => item !== null)
 
   if (!days.length) {
     const hasEmptyDays =
@@ -430,11 +430,11 @@ export function parseGeminiJson(raw: unknown): GeminiParseResult {
   return { payload: parsed.data, warnings }
 }
 
-export function parseGeminiInput(text: string): GeminiParseResult {
-  return parseGeminiJson(extractJson(text))
+export function parseCoachInput(text: string): CoachParseResult {
+  return parseCoachJson(extractJson(text))
 }
 
-export function buildImportPreview(payload: GeminiPayload, data: DataSnapshot): ImportPreview {
+export function buildImportPreview(payload: CoachPayload, data: DataSnapshot): ImportPreview {
   const days: ImportPreviewDay[] = payload.days.map((day) => {
     const existingSession = data.sessions.some(
       (session) => session.date === day.date && session.muscleGroup === day.muscleGroup,

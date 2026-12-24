@@ -429,7 +429,7 @@ export function CalendarPage({
               className="flex-1"
               icon={<CalendarDays className="h-6 w-6" />}
               title="Nenhum treino neste mês"
-              description="Registre um treino ou importe pelo Gemini para preencher o calendário."
+              description="Registre um treino ou importe pelo Coach para preencher o calendário."
               action={
                 onNavigate ? (
                   <Button size="sm" variant="secondary" onClick={() => onNavigate('load')}>

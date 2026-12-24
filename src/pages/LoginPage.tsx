@@ -80,7 +80,7 @@ function BrandMark() {
 }
 
 const FEATURES = [
-  { icon: Sparkles, text: 'Importe treino e refeições do dia via Gemini' },
+  { icon: Sparkles, text: 'Importe treino e refeições do dia via Coach' },
   { icon: ShieldCheck, text: 'Seus dados isolados por conta com RLS no Supabase' },
   { icon: CheckCircle2, text: 'Frequência, progressão de carga e metas nutricionais' },
 ]

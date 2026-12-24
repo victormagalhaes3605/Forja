@@ -15,7 +15,7 @@ import {
 import { useAuth } from '../auth/AuthProvider'
 import { cn } from '../lib/utils'
 
-export type TabId = 'overview' | 'calendar' | 'load' | 'nutrition' | 'gemini' | 'settings'
+export type TabId = 'overview' | 'calendar' | 'load' | 'nutrition' | 'coach' | 'settings'
 
 export interface NavItem {
   id: TabId
@@ -29,7 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'calendar', label: 'Frequência', shortLabel: 'Treinos', icon: CalendarDays },
   { id: 'load', label: 'Progressão de carga', shortLabel: 'Cargas', icon: TrendingUp },
   { id: 'nutrition', label: 'Nutrição diária', shortLabel: 'Nutri', icon: Flame },
-  { id: 'gemini', label: 'Atualizar via Gemini', shortLabel: 'Gemini', icon: Sparkles },
+  { id: 'coach', label: 'Coach FORJA', shortLabel: 'Coach', icon: Sparkles },
   { id: 'settings', label: 'Dados & ajustes', shortLabel: 'Ajustes', icon: Settings },
 ]
 
@@ -65,7 +65,7 @@ export function AppShell({
   children: ReactNode
 }) {
   const { user, authRequired, signOut } = useAuth()
-  const fullBleed = activeTab === 'gemini'
+  const fullBleed = activeTab === 'coach'
   const email = user?.email ?? ''
   const metaName = (user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? '') as string
   const displayName = metaName || email.split('@')[0] || 'Conta'
@@ -159,11 +159,11 @@ export function AppShell({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => onNavigate('gemini')}
+              onClick={() => onNavigate('coach')}
               className="focus-ring inline-flex items-center gap-1.5 rounded-xl border border-lime-400/25 bg-lime-400/10 px-3 py-2 text-xs font-medium text-lime-300"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Gemini
+              Coach
             </button>
             {authRequired && user ? (
               <button
@@ -226,22 +226,22 @@ export function AppShell({
 
       <button
         type="button"
-        onClick={() => onNavigate(activeTab === 'gemini' ? 'overview' : 'gemini')}
-        aria-label={activeTab === 'gemini' ? 'Voltar ao início' : 'Abrir o Gemini'}
-        title={activeTab === 'gemini' ? 'Voltar ao início' : 'Abrir o Gemini'}
+        onClick={() => onNavigate(activeTab === 'coach' ? 'overview' : 'coach')}
+        aria-label={activeTab === 'coach' ? 'Voltar ao início' : 'Abrir o Coach'}
+        title={activeTab === 'coach' ? 'Voltar ao início' : 'Abrir o Coach'}
         className={cn(
           'focus-ring fixed z-50 inline-flex items-center gap-2 rounded-full border border-lime-300/40 bg-lime-450 px-3.5 py-3 text-xs font-semibold text-ink-950 shadow-[0_14px_36px_-10px_rgba(183,240,74,0.75)] transition hover:-translate-y-0.5 hover:bg-lime-300 active:translate-y-0 active:scale-95',
-          activeTab === 'gemini'
+          activeTab === 'coach'
             ? 'bottom-[14rem] right-4 lg:bottom-44 lg:right-6'
             : 'bottom-20 right-4 lg:bottom-6 lg:right-6',
         )}
       >
-        {activeTab === 'gemini' ? (
+        {activeTab === 'coach' ? (
           <LayoutDashboard className="h-[18px] w-[18px]" strokeWidth={2.3} />
         ) : (
           <Sparkles className="h-[18px] w-[18px]" strokeWidth={2.3} />
         )}
-        <span className="hidden sm:inline">{activeTab === 'gemini' ? 'Início' : 'Gemini'}</span>
+        <span className="hidden sm:inline">{activeTab === 'coach' ? 'Início' : 'Coach'}</span>
       </button>
     </div>
   )

@@ -214,7 +214,7 @@ export function OnboardingPage() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
             Responda algumas perguntas rápidas para calcular suas metas e configurar o painel. O
-            treino, as refeições e o check-in do dia você registra depois pelo Gemini ou
+            treino, as refeições e o check-in do dia você registra depois pelo Coach ou
             manualmente.
           </p>
         </div>
@@ -440,7 +440,7 @@ export function OnboardingPage() {
 
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 text-xs leading-relaxed text-zinc-400">
                 O treino, as refeições e o check-in do dia não são registrados aqui. Use a aba{' '}
-                <span className="text-lime-300">Atualizar via Gemini</span> ou registre manualmente
+                <span className="text-lime-300">Atualizar via Coach</span> ou registre manualmente
                 quando treinar/comer.
               </div>
             </div>

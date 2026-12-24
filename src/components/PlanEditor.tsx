@@ -157,7 +157,7 @@ export function PlanEditor({ plan, onClose }: { plan: TrainingPlan; onClose: () 
       onClose={onClose}
       size="xl"
       title="Editar plano de treino"
-      subtitle="Personalize os treinos e exercícios usados no dashboard e no assistente Gemini."
+      subtitle="Personalize os treinos e exercícios usados no dashboard e no assistente Coach."
       footer={
         <>
           <Button

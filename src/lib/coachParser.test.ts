@@ -3,12 +3,12 @@ import type { DataSnapshot } from '../types'
 import {
   buildImportPreview,
   extractJson,
-  parseGeminiInput,
-  parseGeminiJson,
-} from './geminiParser'
+  parseCoachInput,
+  parseCoachJson,
+} from './coachParser'
 import { cloneTrainingPlan, TRAINING_PLAN } from './trainingPlan'
 
-describe('importador Gemini', () => {
+describe('importador Coach', () => {
   it('extrai JSON de um bloco markdown com texto ao redor', () => {
     const raw = extractJson('Segue o resumo:\n```json\n{"version":1,"days":[]}\n```\nAbraços!')
     expect(raw).toEqual({ version: 1, days: [] })
@@ -45,7 +45,7 @@ describe('importador Gemini', () => {
       ],
     })
 
-    const { payload, warnings } = parseGeminiInput(text)
+    const { payload, warnings } = parseCoachInput(text)
     expect(warnings).toHaveLength(0)
     expect(payload.days).toHaveLength(1)
     expect(payload.days[0].muscleGroup).toBe('Peito & Tríceps')
@@ -77,7 +77,7 @@ describe('importador Gemini', () => {
     }
     \`\`\``
 
-    const { payload } = parseGeminiInput(text)
+    const { payload } = parseCoachInput(text)
     const day = payload.days[0]
     expect(day.date).toBe('2026-12-20')
     expect(day.muscleGroup).toBe('Pernas')
@@ -87,7 +87,7 @@ describe('importador Gemini', () => {
   })
 
   it('aceita refeições agrupadas por nome de refeição e calcula kcal pelos macros', () => {
-    const { payload } = parseGeminiJson({
+    const { payload } = parseCoachJson({
       date: '2026-12-20',
       meals: {
         'Café da manhã': [
@@ -102,7 +102,7 @@ describe('importador Gemini', () => {
   })
 
   it('aceita um único dia na raiz do JSON', () => {
-    const { payload } = parseGeminiJson({
+    const { payload } = parseCoachJson({
       date: '2026-12-20',
       muscleGroup: 'Ombros',
       exercises: [{ exercise: 'Desenvolvimento Militar', weight: 45, reps: 8, sets: 4 }],
@@ -114,7 +114,7 @@ describe('importador Gemini', () => {
   })
 
   it('gera avisos para itens inválidos sem descartar o resto', () => {
-    const { payload, warnings } = parseGeminiJson({
+    const { payload, warnings } = parseCoachJson({
       date: '2026-12-20',
       exercises: [
         { exercise: 'Supino Reto', weight: 80, reps: 8, sets: 4 },
@@ -126,15 +126,15 @@ describe('importador Gemini', () => {
   })
 
   it('rejeita texto sem JSON e JSON sem registros válidos', () => {
-    expect(() => parseGeminiInput('não tenho json aqui')).toThrow(/Nenhum JSON/)
-    expect(() => parseGeminiInput('{"days": []}')).toThrow(/nenhum dia/)
-    expect(() => parseGeminiInput('{"date":"2026-12-20","exercises":[{"exercise":"X"}]}')).toThrow(
+    expect(() => parseCoachInput('não tenho json aqui')).toThrow(/Nenhum JSON/)
+    expect(() => parseCoachInput('{"days": []}')).toThrow(/nenhum dia/)
+    expect(() => parseCoachInput('{"date":"2026-12-20","exercises":[{"exercise":"X"}]}')).toThrow(
       /Nenhum registro válido/,
     )
   })
 
   it('monta o preview do diff indicando sessões novas e mescladas', () => {
-    const { payload } = parseGeminiJson({
+    const { payload } = parseCoachJson({
       days: [
         {
           date: '2026-12-20',
@@ -197,6 +197,6 @@ describe('importador Gemini', () => {
         },
       ],
     })
-    expect(() => parseGeminiInput(empty)).toThrow(/nenhum dia tem treino/)
+    expect(() => parseCoachInput(empty)).toThrow(/nenhum dia tem treino/)
   })
 })

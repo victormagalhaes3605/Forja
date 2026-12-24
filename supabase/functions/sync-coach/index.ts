@@ -1,14 +1,14 @@
-// FORJA · Edge Function: POST /functions/v1/sync-gemini
+// FORJA · Edge Function: POST /functions/v1/sync-coach
 //
 // Recebe o mesmo JSON do importador do dashboard e grava no Supabase.
-// Autenticação: header "Authorization: Bearer <GEMINI_SYNC_TOKEN>".
+// Autenticação: header "Authorization: Bearer <COACH_SYNC_TOKEN>".
 // Os dados são gravados na conta indicada pelo secret SYNC_USER_ID (UUID do
 // usuário em Authentication → Users), pois a função usa a service role key e
 // ignora RLS.
 //
 // Deploy:
-//   supabase secrets set GEMINI_SYNC_TOKEN=um-token-longo-e-aleatorio SYNC_USER_ID=<uuid-do-usuario>
-//   supabase functions deploy sync-gemini --no-verify-jwt
+//   supabase secrets set COACH_SYNC_TOKEN=um-token-longo-e-aleatorio SYNC_USER_ID=<uuid-do-usuario>
+//   supabase functions deploy sync-coach --no-verify-jwt
 //
 // O SUPABASE_URL e o SUPABASE_SERVICE_ROLE_KEY são injetados automaticamente
 // pelo runtime de Edge Functions do Supabase.
@@ -260,14 +260,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405)
 
-  const expectedToken = Deno.env.get('GEMINI_SYNC_TOKEN')
+  const expectedToken =
+    Deno.env.get('COACH_SYNC_TOKEN') ?? Deno.env.get('GEMINI_SYNC_TOKEN')
   if (!expectedToken) {
-    return json({ error: 'GEMINI_SYNC_TOKEN não configurado nos secrets da função.' }, 500)
+    return json({ error: 'COACH_SYNC_TOKEN não configurado nos secrets da função.' }, 500)
   }
   const authHeader = request.headers.get('Authorization') ?? ''
   const token = authHeader.replace(/^Bearer\s+/i, '').trim()
   if (!token || !safeEqual(token, expectedToken)) {
-    return json({ error: 'Não autorizado. Envie Authorization: Bearer <GEMINI_SYNC_TOKEN>.' }, 401)
+    return json({ error: 'Não autorizado. Envie Authorization: Bearer <COACH_SYNC_TOKEN>.' }, 401)
   }
 
   const syncUserId = Deno.env.get('SYNC_USER_ID')

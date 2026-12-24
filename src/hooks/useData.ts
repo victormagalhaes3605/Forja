@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/AuthProvider'
 import { useToast } from '../components/Toast'
-import type { GeminiPayload } from '../lib/geminiParser'
+import type { CoachPayload } from '../lib/coachParser'
 import { repo } from '../lib/repository'
 import { normalizeTrainingPlan, type TrainingPlan } from '../lib/trainingPlan'
 import { uid } from '../lib/utils'
@@ -158,8 +158,8 @@ export function useDbActions() {
     onSettled: () => invalidate(),
   })
 
-  const importGemini = useMutation({
-    mutationFn: (payload: GeminiPayload) => repo.applyGeminiImport(payload),
+  const importCoach = useMutation({
+    mutationFn: (payload: CoachPayload) => repo.applyCoachImport(payload),
     onSuccess: (result) => {
       const parts = [
         `${result.sessions} treino(s)`,
@@ -195,7 +195,7 @@ export function useDbActions() {
     deleteSession,
     saveProfile,
     savePlan,
-    importGemini,
+    importCoach,
     seed,
     clear,
   }

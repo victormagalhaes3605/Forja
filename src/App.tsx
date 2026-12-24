@@ -7,7 +7,7 @@ import { useDb } from './hooks/useData'
 import { currentStreak } from './lib/analytics'
 import { backendLabel } from './lib/repository'
 import { CalendarPage } from './pages/CalendarPage'
-import { GeminiPage } from './pages/GeminiPage'
+import { CoachPage } from './pages/CoachPage'
 import { LoadPage } from './pages/LoadPage'
 import { LoginPage } from './pages/LoginPage'
 import { NutritionPage } from './pages/NutritionPage'
@@ -16,7 +16,7 @@ import { OverviewPage } from './pages/OverviewPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
 
-const TAB_IDS: TabId[] = ['overview', 'calendar', 'load', 'nutrition', 'gemini', 'settings']
+const TAB_IDS: TabId[] = ['overview', 'calendar', 'load', 'nutrition', 'coach', 'settings']
 
 function tabFromHash(): TabId {
   if (typeof window === 'undefined') return 'overview'
@@ -120,7 +120,7 @@ export default function App() {
       {tab === 'calendar' ? <CalendarPage data={data} onNavigate={navigate} /> : null}
       {tab === 'load' ? <LoadPage data={data} /> : null}
       {tab === 'nutrition' ? <NutritionPage data={data} /> : null}
-      {tab === 'gemini' ? <GeminiPage data={data} /> : null}
+      {tab === 'coach' ? <CoachPage data={data} /> : null}
       {tab === 'settings' ? <SettingsPage data={data} /> : null}
     </AppShell>
   )

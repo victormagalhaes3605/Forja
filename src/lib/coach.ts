@@ -1,31 +1,31 @@
 import { supabase } from './supabase'
 
-export interface GeminiAudioInput {
+export interface CoachAudioInput {
   mimeType: string
   data: string
   durationMs?: number
 }
 
-export interface GeminiChatMessage {
+export interface CoachChatMessage {
   role: 'user' | 'model'
   text: string
-  audio?: GeminiAudioInput
+  audio?: CoachAudioInput
 }
 
-export interface GeminiReply {
+export interface CoachReply {
   text: string
   model: string
 }
 
-export async function askGemini(
-  messages: GeminiChatMessage[],
+export async function askCoach(
+  messages: CoachChatMessage[],
   options: { system?: string; json?: boolean } = {},
-): Promise<GeminiReply> {
+): Promise<CoachReply> {
   if (!supabase) {
-    throw new Error('Supabase não configurado. O assistente Gemini precisa da Edge Function gemini.')
+    throw new Error('Supabase não configurado. O assistente Coach precisa da Edge Function coach.')
   }
 
-  const { data, error } = await supabase.functions.invoke<GeminiReply>('gemini', {
+  const { data, error } = await supabase.functions.invoke<CoachReply>('coach', {
     body: {
       messages,
       system: options.system,
@@ -53,19 +53,19 @@ export async function askGemini(
       lower.includes('retornou 503') ||
       lower.includes('alta demanda')
     ) {
-      message = 'O Gemini está com alta demanda no momento. Aguarde alguns segundos e tente novamente.'
+      message = 'O Coach está com alta demanda no momento. Aguarde alguns segundos e tente novamente.'
     } else if (
       lower.includes('resource_exhausted') ||
       lower.includes('retornou 429') ||
       lower.includes('quota')
     ) {
-      message = 'Muitas solicitações ao Gemini em pouco tempo. Aguarde alguns segundos e tente novamente.'
+      message = 'Muitas solicitações ao Coach em pouco tempo. Aguarde alguns segundos e tente novamente.'
     }
-    throw new Error(message || 'Não foi possível falar com o Gemini.')
+    throw new Error(message || 'Não foi possível falar com o Coach.')
   }
 
   if (!data || typeof data.text !== 'string' || !data.text.trim()) {
-    throw new Error('O Gemini retornou uma resposta vazia.')
+    throw new Error('O Coach retornou uma resposta vazia.')
   }
 
   return data
