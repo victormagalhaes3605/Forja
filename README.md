@@ -2,6 +2,18 @@
 
 Dashboard web local-first para acompanhar **frequência na academia**, **progressão de carga** e **nutrição diária**, com um fluxo de **importação via Coach** (colar texto/JSON → pré-visualizar diff → salvar) e estrutura pronta para automações por API/webhook.
 
+**Dashboard**
+
+![Dashboard](docs/forja-dashboard.png)
+
+**Nutrição**
+
+![Nutrição](docs/forja-nutricao.png)
+
+**Coach com IA**
+
+![Coach com IA](docs/forja-coach.png)
+
 - **Frontend:** Vite + React 18 + TypeScript + Tailwind CSS (dark mode, responsivo para desktop e mobile), instalável como **PWA**
 - **Gráficos:** Recharts
 - **Estado e validação:** TanStack Query + Zod
