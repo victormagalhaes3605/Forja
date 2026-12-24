@@ -41,7 +41,7 @@ import {
   MAX_AUDIO_SECONDS,
   blobToWav,
   formatDuration,
-  isRecordingSupported,
+  getRecordingSupport,
   pickRecorderMimeType,
 } from '../lib/voice'
 import type { DataSnapshot } from '../types'
@@ -535,17 +535,38 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       return
     }
     setAudioError(null)
-    if (!isRecordingSupported()) {
-      setAudioError(
-        'Seu navegador não suporta gravação de áudio. Tente pelo Chrome, Edge ou Safari atualizados (em HTTPS).',
-      )
+    const support = getRecordingSupport()
+    if (!support.supported) {
+      if (support.reason === 'insecure') {
+        setAudioError(
+          'A gravação de áudio só funciona em conexão segura (HTTPS) ou em localhost. O endereço aberto agora não é HTTPS — abra o app por https://forja-olive.vercel.app e tente novamente.',
+        )
+      } else if (support.reason === 'no-media-recorder') {
+        setAudioError(
+          'Este navegador não tem a API MediaRecorder para gravar áudio. Atualize o Brave/Edge ou use Chrome/Firefox atualizados.',
+        )
+      } else {
+        setAudioError(
+          'O navegador não liberou o microfone nesta página. Saiba se há bloqueio de privacidade/extensão ou se o app está dentro de um iframe; abra o endereço diretamente por HTTPS em uma aba normal.',
+        )
+      }
       return
     }
     audioLockRef.current = true
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      })
+      let stream: MediaStream
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        })
+      } catch (firstError) {
+        const firstName = firstError instanceof DOMException ? firstError.name : ''
+        if (firstName === 'OverconstrainedError' || firstName === 'TypeError') {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        } else {
+          throw firstError
+        }
+      }
       streamRef.current = stream
       const preferred = pickRecorderMimeType()
       const recorder = preferred
@@ -647,13 +668,17 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       const name = error instanceof DOMException ? error.name : ''
       if (name === 'NotAllowedError' || name === 'SecurityError') {
         setAudioError(
-          'Permissão de microfone negada. Libere o microfone nas configurações do navegador e tente novamente.',
+          'Permissão de microfone negada. Clique no ícone de cadeado/microfone ao lado do endereço, permita o microfone para o site e tente novamente.',
         )
       } else if (name === 'NotFoundError') {
         setAudioError('Nenhum microfone encontrado neste dispositivo.')
+      } else if (name === 'NotReadableError') {
+        setAudioError(
+          'O microfone está em uso por outro aplicativo ou bloqueado pelo sistema. Feche o outro app e tente novamente.',
+        )
       } else {
         setAudioError(
-          'Não foi possível acessar o microfone. Verifique as permissões e tente novamente.',
+          'Não foi possível acessar o microfone. Verifique as permissões do navegador e do sistema e tente novamente.',
         )
       }
     }

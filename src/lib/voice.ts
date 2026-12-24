@@ -14,12 +14,28 @@ export function formatDuration(totalSeconds: number): string {
   return `${minutes}:${String(rest).padStart(2, '0')}`
 }
 
+export type RecordingSupport =
+  | { supported: true }
+  | { supported: false; reason: 'insecure' | 'no-media-devices' | 'no-media-recorder' }
+
+export function getRecordingSupport(): RecordingSupport {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return { supported: false, reason: 'no-media-devices' }
+  }
+  if (!window.isSecureContext) {
+    return { supported: false, reason: 'insecure' }
+  }
+  if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
+    return { supported: false, reason: 'no-media-devices' }
+  }
+  if (typeof MediaRecorder === 'undefined') {
+    return { supported: false, reason: 'no-media-recorder' }
+  }
+  return { supported: true }
+}
+
 export function isRecordingSupported(): boolean {
-  return (
-    typeof navigator !== 'undefined' &&
-    typeof navigator.mediaDevices?.getUserMedia === 'function' &&
-    typeof MediaRecorder !== 'undefined'
-  )
+  return getRecordingSupport().supported
 }
 
 export function pickRecorderMimeType(): string {
