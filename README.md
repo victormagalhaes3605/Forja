@@ -324,7 +324,7 @@ supabase secrets set GEMINI_MODEL=gemini-3.5-flash-lite
 supabase secrets set GEMINI_FALLBACK_MODEL=gemini-flash-latest
 ```
 
-No app, a aba Gemini abre uma tela dedicada de chat em tela cheia (estilo Gemini, na paleta escura/lima do FORJA): escreva a mensagem ou escolha uma sugestão. Enquanto uma resposta não chega, o campo e o botão de enviar ficam bloqueados (evita envios duplicados). Quando o Gemini devolver o JSON, abre automaticamente a **pré-visualização** para revisar treinos, refeições e check-in antes de clicar em **Salvar no dashboard**. O botão **Colar JSON** abre o modo manual, o prompt modelo e os detalhes de API/webhook. A Edge Function tenta novamente em erros temporários (429/5xx/404) e usa `GEMINI_FALLBACK_MODEL` se o modelo principal falhar; após uma falha, use **Tentar novamente** ou **Nova conversa**. A chave nunca vai para o frontend.
+No app, a aba Gemini abre uma tela dedicada de chat em tela cheia (estilo Gemini, na paleta escura/lima do FORJA): escreva a mensagem, escolha uma sugestão ou toque no microfone para gravar um áudio de até 60 segundos. O áudio é convertido no navegador para WAV mono 16 kHz e enviado ao Gemini como `inlineData`, então funciona em qualquer navegador moderno (Chrome, Edge, Safari, Firefox) com permissão de microfone em HTTPS/localhost. Enquanto uma resposta não chega, o campo, o microfone e o botão de enviar ficam bloqueados (evita envios duplicados). Quando o Gemini devolver o JSON, abre automaticamente a **pré-visualização** para revisar treinos, refeições e check-in antes de clicar em **Salvar no dashboard**. O botão **Colar JSON** abre o modo manual, o prompt modelo e os detalhes de API/webhook. A Edge Function valida formato/tamanho dos áudios (limite de ~3,5 MB em base64 por áudio e ~8 MB por conversa), tenta novamente em erros temporários (429/5xx/404) e usa `GEMINI_FALLBACK_MODEL` se o modelo principal falhar; após uma falha, use **Tentar novamente** ou **Nova conversa**. A chave nunca vai para o frontend.
 
 ### Como o diff é aplicado
 
@@ -391,7 +391,8 @@ Cobertura atual:
 │  │  ├─ seed.ts               # gerador determinístico dos últimos 30 dias
 │  │  ├─ status.ts             # mensagens de saldo calórico do dia
 │  │  ├─ supabase.ts           # client condicional às variáveis de ambiente
-│  │  └─ utils.ts              # cn, formatação pt-BR, percentuais
+│  │  ├─ utils.ts              # cn, formatação pt-BR, percentuais
+│  │  └─ voice.ts              # gravação e conversão de áudio (WAV 16 kHz) para o Gemini
 │  ├─ pages/                   # Login, ResetPassword, Overview, Calendar, Load, Nutrition, Gemini, Settings
 │  ├─ types/index.ts
 │  ├─ App.tsx
@@ -399,7 +400,9 @@ Cobertura atual:
 │  └─ index.css
 ├─ supabase/
 │  ├─ schema.sql               # tabelas, índices, constraints e RLS
-│  └─ functions/sync-gemini/index.ts
+│  └─ functions/
+│     ├─ gemini/index.ts       # proxy autenticado do Gemini (texto + áudio)
+│     └─ sync-gemini/index.ts
 ├─ .env.example
 ├─ index.html
 ├─ tailwind.config.js

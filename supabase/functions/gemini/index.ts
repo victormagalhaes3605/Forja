@@ -36,10 +36,20 @@ function json(body: unknown, status = 200): Response {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+interface ChatAudio {
+  mimeType: string
+  data: string
+}
+
 interface ChatMessage {
   role: 'user' | 'model'
   text: string
+  audio?: ChatAudio
 }
+
+const MAX_AUDIO_CHARS = 3_500_000
+const MAX_TOTAL_AUDIO_CHARS = 8_000_000
+const ALLOWED_AUDIO_MIME = /^audio\/(wav|x-wav|wave|mpeg|mp3|ogg|aac|mp4|flac|aiff|x-aiff|webm)(?:;[a-z0-9=.+-]+)*$/i
 
 function normalizeMessages(value: unknown): ChatMessage[] | string {
   if (!Array.isArray(value) || value.length === 0) {
@@ -49,14 +59,42 @@ function normalizeMessages(value: unknown): ChatMessage[] | string {
     return `A conversa excedeu ${MAX_MESSAGES} mensagens. Inicie uma nova conversa.`
   }
   const messages: ChatMessage[] = []
+  let totalAudioChars = 0
   for (const item of value) {
     if (!item || typeof item !== 'object') return 'Mensagem inválida no histórico.'
     const role = (item as { role?: unknown }).role
-    const text = (item as { text?: unknown }).text
     if (role !== 'user' && role !== 'model') return 'Cada mensagem precisa de role "user" ou "model".'
-    if (typeof text !== 'string' || !text.trim()) return 'Cada mensagem precisa de um texto.'
+    const textRaw = (item as { text?: unknown }).text
+    const text = typeof textRaw === 'string' ? textRaw.trim() : ''
+    const audioRaw = (item as { audio?: unknown }).audio
+    let audio: ChatAudio | undefined
+    if (audioRaw !== undefined) {
+      if (role !== 'user') return 'Mensagens de áudio só são aceitas do usuário.'
+      if (!audioRaw || typeof audioRaw !== 'object') return 'Áudio inválido no histórico.'
+      const mimeType = (audioRaw as { mimeType?: unknown }).mimeType
+      const data = (audioRaw as { data?: unknown }).data
+      if (typeof mimeType !== 'string' || !ALLOWED_AUDIO_MIME.test(mimeType)) {
+        return 'Formato de áudio não suportado. Use WAV, MP3, OGG, AAC ou MP4.'
+      }
+      if (typeof data !== 'string' || !data || data.length > MAX_AUDIO_CHARS) {
+        return 'O áudio enviado é inválido ou muito longo.'
+      }
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length % 4 !== 0) {
+        return 'Os dados do áudio estão corrompidos.'
+      }
+      totalAudioChars += data.length
+      if (totalAudioChars > MAX_TOTAL_AUDIO_CHARS) {
+        return 'Limite de áudio atingido nesta conversa. Inicie uma nova conversa.'
+      }
+      audio = { mimeType, data }
+    }
+    if (!text && !audio) return 'Cada mensagem precisa de um texto ou áudio.'
     if (text.length > MAX_MESSAGE_CHARS) return 'Uma das mensagens é muito longa.'
-    messages.push({ role, text: text.slice(0, MAX_MESSAGE_CHARS) })
+    messages.push({
+      role,
+      text: text.slice(0, MAX_MESSAGE_CHARS) || (audio ? 'Mensagem de voz' : ''),
+      ...(audio ? { audio } : {}),
+    })
   }
   return messages
 }
@@ -202,10 +240,21 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   const requestBody: Record<string, unknown> = {
-    contents: messages.map((message) => ({
-      role: message.role,
-      parts: [{ text: message.text }],
-    })),
+    contents: messages.map((message) => {
+      const parts: Array<Record<string, unknown>> = []
+      if (message.audio) {
+        parts.push({
+          inlineData: {
+            mimeType: message.audio.mimeType,
+            data: message.audio.data,
+          },
+        })
+      }
+      if (message.text && !(message.audio && message.text === 'Mensagem de voz')) {
+        parts.push({ text: message.text })
+      }
+      return { role: message.role, parts }
+    }),
     generationConfig,
   }
   if (system) {

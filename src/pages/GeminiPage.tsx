@@ -11,11 +11,13 @@ import {
   FileJson,
   Flame,
   KeyRound,
+  Mic,
   Plus,
   RotateCcw,
   Server,
   ShieldCheck,
   Sparkles,
+  Square,
 } from 'lucide-react'
 import { Badge, Button, Modal, Textarea } from '../components/ui'
 import { useToast } from '../components/Toast'
@@ -34,6 +36,14 @@ import {
 import { buildGeminiExample, buildGeminiPrompt } from '../lib/prompt'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { cn, formatNumber } from '../lib/utils'
+import {
+  MAX_AUDIO_BASE64_CHARS,
+  MAX_AUDIO_SECONDS,
+  blobToWav,
+  formatDuration,
+  isRecordingSupported,
+  pickRecorderMimeType,
+} from '../lib/voice'
 import type { DataSnapshot } from '../types'
 
 const SUGGESTIONS = [
@@ -287,6 +297,20 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
   const chatEndRef = useRef<HTMLDivElement>(null)
   const chatLockRef = useRef(false)
   const composerRef = useRef<HTMLTextAreaElement>(null)
+
+  const [recording, setRecording] = useState(false)
+  const [audioSeconds, setAudioSeconds] = useState(0)
+  const [audioProcessing, setAudioProcessing] = useState(false)
+  const [audioError, setAudioError] = useState<string | null>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const timerRef = useRef<number | null>(null)
+  const cancelRef = useRef(false)
+  const stopRequestedRef = useRef(false)
+  const audioLockRef = useRef(false)
+  const captionRef = useRef('')
+
   const awaitingReply =
     chatMessages.length > 0 && chatMessages[chatMessages.length - 1].role === 'user'
 
@@ -319,6 +343,24 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`
   }, [chatInput])
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearInterval(timerRef.current)
+      cancelRef.current = true
+      const recorder = recorderRef.current
+      if (recorder && recorder.state !== 'inactive') {
+        try {
+          recorder.stop()
+        } catch {
+          // ignora erro ao encerrar gravação durante desmontagem
+        }
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    },
+    [],
+  )
 
   const env = import.meta.env as Record<string, string | undefined>
   const syncUrl =
@@ -415,7 +457,17 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
 
   const launchChat = (value: string) => {
     const clean = value.trim()
-    if (!clean || chatLockRef.current || chatBusy || awaitingReply) return
+    if (
+      !clean ||
+      chatLockRef.current ||
+      chatBusy ||
+      awaitingReply ||
+      recording ||
+      audioProcessing ||
+      audioLockRef.current
+    ) {
+      return
+    }
     const next: GeminiChatMessage[] = [...chatMessages, { role: 'user', text: clean }]
     setChatMessages(next)
     setChatInput('')
@@ -431,11 +483,196 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
     void runChat(chatMessages)
   }
 
+  const clearRecordingTimer = () => {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+  }
+
+  const stopMicrophoneStream = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+    streamRef.current = null
+  }
+
+  const stopRecording = () => {
+    if (stopRequestedRef.current) return
+    const recorder = recorderRef.current
+    if (!recorder || recorder.state === 'inactive') return
+    stopRequestedRef.current = true
+    recorder.stop()
+  }
+
+  const cancelRecording = () => {
+    cancelRef.current = true
+    stopRequestedRef.current = false
+    clearRecordingTimer()
+    const recorder = recorderRef.current
+    if (recorder && recorder.state !== 'inactive') {
+      try {
+        recorder.stop()
+      } catch {
+        // onstop finaliza os estados
+      }
+    } else {
+      recorderRef.current = null
+      stopMicrophoneStream()
+      setRecording(false)
+    }
+    setAudioSeconds(0)
+  }
+
+  const startRecording = async () => {
+    if (
+      recording ||
+      audioProcessing ||
+      audioLockRef.current ||
+      chatLockRef.current ||
+      chatBusy ||
+      awaitingReply ||
+      !isSupabaseConfigured
+    ) {
+      return
+    }
+    setAudioError(null)
+    if (!isRecordingSupported()) {
+      setAudioError(
+        'Seu navegador não suporta gravação de áudio. Tente pelo Chrome, Edge ou Safari atualizados (em HTTPS).',
+      )
+      return
+    }
+    audioLockRef.current = true
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
+      streamRef.current = stream
+      const preferred = pickRecorderMimeType()
+      const recorder = preferred
+        ? new MediaRecorder(stream, { mimeType: preferred })
+        : new MediaRecorder(stream)
+      recorderRef.current = recorder
+      chunksRef.current = []
+      cancelRef.current = false
+      stopRequestedRef.current = false
+      captionRef.current = chatInput.trim()
+      const recorderMime = recorder.mimeType || preferred || 'audio/webm'
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data)
+      }
+      recorder.onerror = () => {
+        cancelRef.current = true
+        clearRecordingTimer()
+        stopMicrophoneStream()
+        recorderRef.current = null
+        audioLockRef.current = false
+        setRecording(false)
+        setAudioProcessing(false)
+        setAudioSeconds(0)
+        setAudioError('Erro ao gravar áudio. Tente novamente.')
+      }
+      recorder.onstop = () => {
+        recorderRef.current = null
+        clearRecordingTimer()
+        stopMicrophoneStream()
+        setRecording(false)
+        setAudioSeconds(0)
+        const shouldSend = !cancelRef.current && stopRequestedRef.current
+        stopRequestedRef.current = false
+        const chunks = chunksRef.current
+        chunksRef.current = []
+        if (!shouldSend) {
+          audioLockRef.current = false
+          return
+        }
+        const blob = new Blob(chunks, { type: recorderMime })
+        if (!blob.size) {
+          audioLockRef.current = false
+          setAudioError('Não foi possível capturar áudio. Tente novamente.')
+          return
+        }
+        setAudioProcessing(true)
+        void blobToWav(blob)
+          .then((audio) => {
+            if (audio.data.length > MAX_AUDIO_BASE64_CHARS) {
+              throw new Error('audio-too-long')
+            }
+            const caption = captionRef.current
+            captionRef.current = ''
+            const nextMessages: GeminiChatMessage[] = [
+              ...chatMessages,
+              {
+                role: 'user',
+                text: caption || 'Mensagem de voz',
+                audio: {
+                  mimeType: audio.mimeType,
+                  data: audio.data,
+                  durationMs: audio.durationMs,
+                },
+              },
+            ]
+            setChatMessages(nextMessages)
+            setChatInput('')
+            setParsed(null)
+            setParseError(null)
+            setPreviewOpen(false)
+            setText('')
+            void runChat(nextMessages)
+          })
+          .catch(() => {
+            setAudioError(
+              'Não foi possível processar o áudio neste navegador. Tente novamente ou escreva a mensagem.',
+            )
+          })
+          .finally(() => {
+            audioLockRef.current = false
+            setAudioProcessing(false)
+          })
+      }
+
+      recorder.start(250)
+      setRecording(true)
+      setAudioSeconds(0)
+      const startedAt = Date.now()
+      timerRef.current = window.setInterval(() => {
+        const elapsed = (Date.now() - startedAt) / 1000
+        setAudioSeconds(Math.min(MAX_AUDIO_SECONDS, Math.floor(elapsed)))
+        if (elapsed >= MAX_AUDIO_SECONDS) stopRecording()
+      }, 250)
+    } catch (error) {
+      audioLockRef.current = false
+      stopMicrophoneStream()
+      recorderRef.current = null
+      const name = error instanceof DOMException ? error.name : ''
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        setAudioError(
+          'Permissão de microfone negada. Libere o microfone nas configurações do navegador e tente novamente.',
+        )
+      } else if (name === 'NotFoundError') {
+        setAudioError('Nenhum microfone encontrado neste dispositivo.')
+      } else {
+        setAudioError(
+          'Não foi possível acessar o microfone. Verifique as permissões e tente novamente.',
+        )
+      }
+    }
+  }
+
   const resetChat = () => {
-    if (chatLockRef.current || chatBusy) return
+    if (
+      chatLockRef.current ||
+      chatBusy ||
+      recording ||
+      audioProcessing ||
+      audioLockRef.current
+    ) {
+      return
+    }
     setChatMessages([])
     setChatInput('')
     setChatError(null)
+    setAudioError(null)
     setParsed(null)
     setParseError(null)
     setPreviewOpen(false)
@@ -489,9 +726,19 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
     }
   }
 
-  const composerDisabled = chatBusy || awaitingReply || !isSupabaseConfigured
+  const composerDisabled =
+    chatBusy || awaitingReply || recording || audioProcessing || !isSupabaseConfigured
   const showPendingPreview = Boolean(parsed && preview && !previewOpen)
   const canReset = Boolean(chatMessages.length || parsed)
+  const composerPlaceholder = recording
+    ? 'Gravando áudio...'
+    : audioProcessing
+      ? 'Preparando áudio...'
+      : awaitingReply
+        ? chatBusy
+          ? 'Aguardando resposta do Gemini...'
+          : 'Resposta não chegou. Use Tentar novamente ou Nova conversa.'
+        : 'Pergunte ou conte o que você fez hoje...'
 
   const composer = (
     <form onSubmit={handleComposerSubmit} className="w-full">
@@ -508,6 +755,56 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
           <span className="shrink-0 font-semibold text-lime-300">Revisar</span>
         </button>
       ) : null}
+      {recording || audioProcessing ? (
+        <div className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-red-400/25 bg-red-500/10 px-3.5 py-2 text-xs text-red-200">
+          <span className="flex min-w-0 items-center gap-2">
+            {recording ? (
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-70" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-400" />
+              </span>
+            ) : (
+              <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-red-300/30 border-t-red-200" />
+            )}
+            <span className="truncate">
+              {audioProcessing
+                ? 'Preparando áudio para envio...'
+                : `Gravando... ${formatDuration(audioSeconds)} / ${formatDuration(MAX_AUDIO_SECONDS)}`}
+            </span>
+          </span>
+          {recording ? (
+            <span className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={cancelRecording}
+                className="focus-ring rounded-full px-2.5 py-1 text-[11px] text-zinc-300 transition hover:bg-white/[0.06] hover:text-white"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={stopRecording}
+                className="focus-ring rounded-full bg-red-400/20 px-2.5 py-1 text-[11px] font-semibold text-red-100 transition hover:bg-red-400/30"
+              >
+                Parar e enviar
+              </button>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {audioError ? (
+        <div className="mb-2 flex items-start gap-2 rounded-2xl border border-red-400/25 bg-red-500/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-red-300">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="flex-1">{audioError}</span>
+          <button
+            type="button"
+            onClick={() => setAudioError(null)}
+            className="focus-ring shrink-0 rounded-lg px-1.5 py-0.5 text-[10px] font-semibold text-red-200/80 transition hover:bg-white/[0.06] hover:text-red-100"
+          >
+            Fechar
+          </button>
+        </div>
+      ) : null}
       <div
         className={cn(
           'flex items-end gap-2 rounded-[28px] border bg-ink-850/95 p-2 pl-3 shadow-panel backdrop-blur transition sm:pl-4',
@@ -519,9 +816,10 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
         <button
           type="button"
           onClick={() => setManualOpen(true)}
+          disabled={recording || audioProcessing}
           title="Colar JSON manualmente"
           aria-label="Colar JSON manualmente"
-          className="focus-ring mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/[0.06] hover:text-lime-300"
+          className="focus-ring mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/[0.06] hover:text-lime-300 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ClipboardList className="h-4 w-4" />
         </button>
@@ -535,16 +833,29 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
           value={chatInput}
           onChange={(event) => setChatInput(event.target.value)}
           onKeyDown={handleComposerKeyDown}
-          placeholder={
-            awaitingReply
-              ? chatBusy
-                ? 'Aguardando resposta do Gemini...'
-                : 'Resposta não chegou. Use Tentar novamente ou Nova conversa.'
-              : 'Pergunte ou conte o que você fez hoje...'
-          }
+          placeholder={composerPlaceholder}
           disabled={composerDisabled}
           className="max-h-40 min-h-[28px] flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed text-zinc-100 outline-none placeholder:text-zinc-600 disabled:cursor-not-allowed"
         />
+        <button
+          type="button"
+          onClick={recording ? stopRecording : () => void startRecording()}
+          disabled={audioProcessing || (!recording && composerDisabled)}
+          title={recording ? 'Parar e enviar áudio' : 'Gravar mensagem de áudio'}
+          aria-label={recording ? 'Parar e enviar áudio' : 'Gravar mensagem de áudio'}
+          className={cn(
+            'focus-ring mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40',
+            recording
+              ? 'bg-red-500/20 text-red-300 hover:bg-red-500/30'
+              : 'text-zinc-400 hover:bg-white/[0.06] hover:text-lime-300',
+          )}
+        >
+          {recording ? (
+            <Square className="h-3.5 w-3.5 fill-current" />
+          ) : (
+            <Mic className="h-4 w-4" />
+          )}
+        </button>
         <button
           type="submit"
           disabled={composerDisabled || !chatInput.trim()}
@@ -560,11 +871,15 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-2 text-[11px] text-zinc-600">
         <span>
-          {awaitingReply && !chatBusy
-            ? 'Última mensagem sem resposta. Use Tentar novamente ou Nova conversa.'
-            : chatBusy
-              ? 'Gemini está pensando...'
-              : 'Enter envia · Shift+Enter quebra linha'}
+          {recording
+            ? 'Fale normalmente — até 1 minuto. O áudio é enviado ao parar.'
+            : audioProcessing
+              ? 'Convertendo o áudio para envio...'
+              : awaitingReply && !chatBusy
+                ? 'Última mensagem sem resposta. Use Tentar novamente ou Nova conversa.'
+                : chatBusy
+                  ? 'Gemini está pensando...'
+                  : 'Enter envia · Shift+Enter quebra linha · microfone grava áudio'}
         </span>
         <span className="hidden sm:inline">Nada é salvo sem sua confirmação</span>
       </div>
@@ -610,7 +925,7 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
             variant="secondary"
             size="sm"
             onClick={resetChat}
-            disabled={chatBusy || !canReset}
+            disabled={chatBusy || recording || audioProcessing || !canReset}
             title="Nova conversa"
           >
             <Plus className="h-4 w-4" />
@@ -632,8 +947,8 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
               </span>
             </h1>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-zinc-500">
-              Conte o treino, as refeições, o sono ou os passos de hoje. O Gemini monta o resumo e
-              você revisa a pré-visualização antes de salvar.
+              Conte por texto ou áudio o treino, as refeições, o sono ou os passos de hoje. O Gemini
+              monta o resumo e você revisa a pré-visualização antes de salvar.
             </p>
 
             <div className="mx-auto mt-7 max-w-2xl text-left">{composer}</div>
@@ -718,7 +1033,25 @@ export function GeminiPage({ data }: { data: DataSnapshot }) {
                         Gemini
                       </div>
                     ) : null}
-                    {message.text}
+                    {message.audio ? (
+                      <div className="space-y-1.5 whitespace-normal">
+                        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-lime-200/70">
+                          <Mic className="h-3 w-3" />
+                          Áudio · {formatDuration((message.audio.durationMs ?? 0) / 1000)}
+                        </div>
+                        <audio
+                          controls
+                          preload="metadata"
+                          src={`data:${message.audio.mimeType};base64,${message.audio.data}`}
+                          className="h-10 w-[240px] max-w-full"
+                        />
+                        {message.text && message.text !== 'Mensagem de voz' ? (
+                          <div className="whitespace-pre-wrap pt-0.5">{message.text}</div>
+                        ) : null}
+                      </div>
+                    ) : (
+                      message.text
+                    )}
                   </div>
                 </div>
               ))}

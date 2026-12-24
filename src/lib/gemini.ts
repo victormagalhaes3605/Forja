@@ -1,8 +1,15 @@
 import { supabase } from './supabase'
 
+export interface GeminiAudioInput {
+  mimeType: string
+  data: string
+  durationMs?: number
+}
+
 export interface GeminiChatMessage {
   role: 'user' | 'model'
   text: string
+  audio?: GeminiAudioInput
 }
 
 export interface GeminiReply {
