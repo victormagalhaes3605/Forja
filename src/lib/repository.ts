@@ -250,6 +250,101 @@ async function currentUserId(): Promise<string> {
   return userId
 }
 
+async function writeSupabaseSnapshot(
+  snapshot: DataSnapshot,
+  options: { preserveIds: boolean; savePlan: boolean },
+): Promise<void> {
+  const db = client()
+  const userId = await currentUserId()
+  await repo.clearAll()
+
+  const { error: profileError } = await db
+    .from('nutrition_profiles')
+    .upsert(profileToRow(snapshot.profile, userId), { onConflict: 'user_id' })
+  assertNoError(profileError, 'Erro ao salvar perfil')
+
+  const idFor = (id: string) => (options.preserveIds ? id : uid())
+  const sessionIdMap = new Map(
+    snapshot.sessions.map((item) => [item.id, idFor(item.id)] as const),
+  )
+
+  if (snapshot.sessions.length) {
+    const { error } = await db.from('workout_sessions').insert(
+      snapshot.sessions.map((item) => ({
+        id: sessionIdMap.get(item.id),
+        user_id: userId,
+        date: item.date,
+        muscle_group: item.muscleGroup,
+        notes: item.notes,
+        created_at: item.createdAt,
+      })),
+    )
+    assertNoError(error, 'Erro ao inserir treinos')
+  }
+
+  if (snapshot.sets.length) {
+    const rows = snapshot.sets.map((item) => {
+      const sessionId = sessionIdMap.get(item.sessionId)
+      if (!sessionId) throw new Error(`Sessão inexistente para o exercício ${item.exercise}.`)
+      return {
+        id: idFor(item.id),
+        user_id: userId,
+        session_id: sessionId,
+        exercise: item.exercise,
+        weight: item.weight,
+        reps: item.reps,
+        sets: item.sets,
+        rpe: item.rpe,
+        created_at: item.createdAt,
+      }
+    })
+    const { error } = await db.from('exercise_sets').insert(rows)
+    assertNoError(error, 'Erro ao inserir séries')
+  }
+
+  if (snapshot.foods.length) {
+    const { error } = await db.from('food_entries').insert(
+      snapshot.foods.map((item) => ({
+        id: idFor(item.id),
+        user_id: userId,
+        date: item.date,
+        name: item.name,
+        meal: item.meal,
+        time: item.time,
+        quantity: item.quantity,
+        calories: item.calories,
+        protein: item.protein,
+        carbs: item.carbs,
+        fat: item.fat,
+        created_at: item.createdAt,
+      })),
+    )
+    assertNoError(error, 'Erro ao inserir refeições')
+  }
+
+  if (snapshot.checkins.length) {
+    const { error } = await db.from('daily_checkins').insert(
+      snapshot.checkins.map((item) => ({
+        id: idFor(item.id),
+        user_id: userId,
+        date: item.date,
+        weight_kg: item.weightKg,
+        sleep_hours: item.sleepHours,
+        steps: item.steps,
+        notes: item.notes,
+      })),
+    )
+    assertNoError(error, 'Erro ao inserir check-ins')
+  }
+
+  if (options.savePlan) {
+    const { error } = await db.auth.updateUser({
+      data: { training_plan: snapshot.plan, training_split: snapshot.plan.split },
+    })
+    assertNoError(error, 'Erro ao salvar plano de treino')
+  }
+}
+
 export const repo = {
   async load(): Promise<DataSnapshot> {
     if (!supabase) {
@@ -614,85 +709,21 @@ export const repo = {
     assertNoError(checkinsResult.error, 'Erro ao limpar check-ins')
   },
 
+  async restoreBackup(snapshot: DataSnapshot): Promise<DataSnapshot> {
+    if (!supabase) {
+      writeLocal(snapshot)
+      return snapshot
+    }
+    await writeSupabaseSnapshot(snapshot, { preserveIds: false, savePlan: true })
+    return repo.load()
+  },
+
   async seed(): Promise<void> {
     const snapshot = createSeedSnapshot()
     if (!supabase) {
       writeLocal(snapshot)
       return
     }
-    const db = client()
-    const userId = await currentUserId()
-    await repo.clearAll()
-
-    const { error: profileError } = await db
-      .from('nutrition_profiles')
-      .upsert(profileToRow(snapshot.profile, userId), { onConflict: 'user_id' })
-    assertNoError(profileError, 'Erro ao salvar perfil de exemplo')
-
-    if (snapshot.sessions.length) {
-      const { error } = await db.from('workout_sessions').insert(
-        snapshot.sessions.map((item) => ({
-          id: item.id,
-          user_id: userId,
-          date: item.date,
-          muscle_group: item.muscleGroup,
-          notes: item.notes,
-          created_at: item.createdAt,
-        })),
-      )
-      assertNoError(error, 'Erro ao inserir treinos de exemplo')
-    }
-
-    if (snapshot.sets.length) {
-      const { error } = await db.from('exercise_sets').insert(
-        snapshot.sets.map((item) => ({
-          id: item.id,
-          user_id: userId,
-          session_id: item.sessionId,
-          exercise: item.exercise,
-          weight: item.weight,
-          reps: item.reps,
-          sets: item.sets,
-          rpe: item.rpe,
-          created_at: item.createdAt,
-        })),
-      )
-      assertNoError(error, 'Erro ao inserir séries de exemplo')
-    }
-
-    if (snapshot.foods.length) {
-      const { error } = await db.from('food_entries').insert(
-        snapshot.foods.map((item) => ({
-          id: item.id,
-          user_id: userId,
-          date: item.date,
-          name: item.name,
-          meal: item.meal,
-          time: item.time,
-          quantity: item.quantity,
-          calories: item.calories,
-          protein: item.protein,
-          carbs: item.carbs,
-          fat: item.fat,
-          created_at: item.createdAt,
-        })),
-      )
-      assertNoError(error, 'Erro ao inserir refeições de exemplo')
-    }
-
-    if (snapshot.checkins.length) {
-      const { error } = await db.from('daily_checkins').insert(
-        snapshot.checkins.map((item) => ({
-          id: item.id,
-          user_id: userId,
-          date: item.date,
-          weight_kg: item.weightKg,
-          sleep_hours: item.sleepHours,
-          steps: item.steps,
-          notes: item.notes,
-        })),
-      )
-      assertNoError(error, 'Erro ao inserir check-ins de exemplo')
-    }
+    await writeSupabaseSnapshot(snapshot, { preserveIds: true, savePlan: false })
   },
 }

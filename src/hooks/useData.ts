@@ -173,6 +173,18 @@ export function useDbActions() {
     onSettled: () => invalidate(),
   })
 
+  const restoreBackup = useMutation({
+    mutationFn: (snapshot: DataSnapshot) => repo.restoreBackup(snapshot),
+    onSuccess: (restored) => {
+      queryClient.setQueryData(key, restored)
+      addToast(
+        `Backup restaurado: ${restored.sessions.length} treino(s), ${restored.sets.length} exercício(s), ${restored.foods.length} alimento(s) e ${restored.checkins.length} check-in(s).`,
+      )
+    },
+    onError: (error) => addToast(errorMessage(error, 'Erro ao restaurar backup.'), 'error'),
+    onSettled: () => invalidate(),
+  })
+
   const seed = useMutation({
     mutationFn: () => repo.seed(),
     onSuccess: () => addToast('Dados de exemplo carregados (últimos 30 dias).'),
@@ -196,6 +208,7 @@ export function useDbActions() {
     saveProfile,
     savePlan,
     importCoach,
+    restoreBackup,
     seed,
     clear,
   }

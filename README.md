@@ -47,7 +47,7 @@ Dashboard web local-first para acompanhar **frequência na academia**, **progres
 ### 5. Dados
 - Seed inicial realista dos últimos 30 dias (treinos em 5 dias/semana com progressão de carga, 5 refeições/dia e check-ins).
 - Botões para **recarregar dados de exemplo** e **limpar todos os dados** (mantém o perfil nutricional).
-- Exportação de backup JSON.
+- **Exportação e restauração de backup JSON**: o arquivo inclui treinos, séries, refeições, check-ins, perfil nutricional e plano de treino. A importação valida versão, campos, datas, referências e duplicidades antes de exibir uma pré-visualização; a restauração só substitui os dados após confirmação e funciona tanto no modo local quanto no Supabase (com novos IDs para as linhas).
 
 ### 6. Login e contas (multi-usuário)
 - Tela de login com **e-mail e senha**, **criar conta** e **esqueci minha senha**. O login com Google está temporariamente desativado (instruções de reativação abaixo).

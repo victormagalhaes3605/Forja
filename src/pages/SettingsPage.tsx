@@ -1,26 +1,47 @@
+import { useRef, useState, type ChangeEvent } from 'react'
 import {
+  AlertTriangle,
   Calculator,
   Cloud,
   Database,
   Download,
+  FileJson,
   HardDrive,
   Info,
   LogOut,
   RefreshCw,
   ShieldCheck,
   Trash2,
+  Upload,
   UserRound,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { useToast } from '../components/Toast'
-import { Badge, Button, Card, PageHeader } from '../components/ui'
+import { Badge, Button, Card, Modal, PageHeader } from '../components/ui'
 import { useDbActions } from '../hooks/useData'
+import {
+  createBackup,
+  MAX_BACKUP_BYTES,
+  parseBackup,
+  serializeBackup,
+  type ParsedBackup,
+} from '../lib/backup'
 import { GOAL_LABELS } from '../lib/constants'
 import { todayISO } from '../lib/dates'
 import { backendLabel } from '../lib/repository'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { cn, formatNumber } from '../lib/utils'
 import type { DataSnapshot } from '../types'
+
+interface PendingBackup extends ParsedBackup {
+  fileName: string
+}
+
+function formatExportedAt(value: string | null): string {
+  if (!value) return 'data não informada'
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString('pt-BR')
+}
 
 function CountBox({ label, value }: { label: string; value: number }) {
   return (
@@ -35,6 +56,9 @@ export function SettingsPage({ data }: { data: DataSnapshot }) {
   const actions = useDbActions()
   const { user, authRequired, signOut } = useAuth()
   const { addToast } = useToast()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [pendingBackup, setPendingBackup] = useState<PendingBackup | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
   const provider = String(user?.app_metadata?.provider ?? 'email')
   const trainingSplit =
     typeof user?.user_metadata?.training_split === 'string'
@@ -46,14 +70,15 @@ export function SettingsPage({ data }: { data: DataSnapshot }) {
       : provider === 'email'
         ? 'E-mail e senha'
         : provider
+  const restoreError = actions.restoreBackup.error
+  const restoreErrorText = restoreError
+    ? restoreError instanceof Error
+      ? restoreError.message
+      : 'Erro ao restaurar backup.'
+    : null
 
   const handleExport = () => {
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      version: 1,
-      ...data,
-    }
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const blob = new Blob([serializeBackup(createBackup(data))], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
@@ -63,6 +88,45 @@ export function SettingsPage({ data }: { data: DataSnapshot }) {
     anchor.remove()
     URL.revokeObjectURL(url)
     addToast('Backup JSON exportado.')
+  }
+
+  const openBackupPicker = () => {
+    setImportError(null)
+    actions.restoreBackup.reset()
+    fileInputRef.current?.click()
+  }
+
+  const handleBackupFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setImportError(null)
+    actions.restoreBackup.reset()
+    if (file.size > MAX_BACKUP_BYTES) {
+      setImportError('O arquivo excede o limite de 5 MB.')
+      return
+    }
+    try {
+      const parsed = parseBackup(await file.text())
+      setPendingBackup({ ...parsed, fileName: file.name })
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : 'Não foi possível ler o backup selecionado.',
+      )
+    }
+  }
+
+  const closeBackupPreview = () => {
+    if (actions.restoreBackup.isPending) return
+    setPendingBackup(null)
+    actions.restoreBackup.reset()
+  }
+
+  const handleRestore = () => {
+    if (!pendingBackup) return
+    actions.restoreBackup.mutate(pendingBackup.snapshot, {
+      onSuccess: () => setPendingBackup(null),
+    })
   }
 
   const handleSeed = () => {
@@ -86,7 +150,7 @@ export function SettingsPage({ data }: { data: DataSnapshot }) {
       <PageHeader
         eyebrow="Configurações"
         title="Dados & ajustes"
-        subtitle="Gerencie a fonte de dados, carregue ou limpe os dados de exemplo e exporte um backup completo."
+        subtitle="Gerencie a fonte de dados, carregue ou limpe os dados de exemplo e exporte ou restaure um backup completo."
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -232,8 +296,8 @@ export function SettingsPage({ data }: { data: DataSnapshot }) {
             <div>
               <h2 className="text-base font-semibold text-white">Backup</h2>
               <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">
-                Baixe um JSON com todas as sessões, séries, alimentos, check-ins e o perfil
-                nutricional atual.
+                Baixe ou restaure um JSON com todas as sessões, séries, alimentos, check-ins,
+                perfil nutricional e plano de treino atuais.
               </p>
             </div>
           </div>
@@ -242,12 +306,39 @@ export function SettingsPage({ data }: { data: DataSnapshot }) {
               <Download className="h-4 w-4" />
               Exportar backup JSON
             </Button>
-            <span className="text-[11px] text-zinc-500">Arquivo: forja-backup-{todayISO()}.json</span>
+            <Button
+              variant="secondary"
+              onClick={openBackupPicker}
+              disabled={actions.restoreBackup.isPending || actions.seed.isPending || actions.clear.isPending}
+            >
+              <Upload className="h-4 w-4" />
+              Importar backup
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              aria-label="Selecionar backup JSON"
+              onChange={(event) => void handleBackupFile(event)}
+            />
           </div>
+          <p className="mt-2 text-[11px] text-zinc-500">
+            Exportação: forja-backup-{todayISO()}.json · limite de importação: 5 MB.
+          </p>
+          {importError ? (
+            <div
+              role="alert"
+              className="mt-4 flex items-start gap-2 rounded-xl border border-red-400/20 bg-red-500/10 p-3.5 text-xs leading-relaxed text-red-300"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{importError}</span>
+            </div>
+          ) : null}
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5 text-[11px] leading-relaxed text-zinc-500">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lime-400" />
-            No modo Supabase, o backup é um retrato do que está carregado no dashboard. Para
-            restauração completa, use os recursos de backup do próprio Supabase.
+            O backup é validado antes de qualquer alteração. A restauração substitui os dados
+            atuais da sua conta pelos dados do arquivo.
           </div>
         </Card>
 
@@ -292,6 +383,87 @@ export function SettingsPage({ data }: { data: DataSnapshot }) {
           </ul>
         </Card>
       </div>
+
+      {pendingBackup ? (
+        <Modal
+          open
+          onClose={closeBackupPreview}
+          title="Restaurar backup"
+          subtitle={<span className="break-all">{pendingBackup.fileName}</span>}
+          size="md"
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={closeBackupPreview}
+                disabled={actions.restoreBackup.isPending}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                onClick={handleRestore}
+                disabled={actions.restoreBackup.isPending}
+              >
+                {actions.restoreBackup.isPending ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                {actions.restoreBackup.isPending ? 'Restaurando...' : 'Substituir e restaurar'}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/10 p-4 text-xs leading-relaxed text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+              <div>
+                <p className="font-semibold text-amber-100">Esta ação substitui os dados atuais</p>
+                <p className="mt-1 text-amber-200/80">
+                  Treinos, séries, refeições, check-ins, perfil nutricional e plano de treino serão
+                  trocados pelos dados do arquivo. Não é possível desfazer.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <CountBox label="Sessões" value={pendingBackup.summary.sessions} />
+              <CountBox label="Exercícios" value={pendingBackup.summary.exercises} />
+              <CountBox label="Refeições" value={pendingBackup.summary.foods} />
+              <CountBox label="Check-ins" value={pendingBackup.summary.checkins} />
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs leading-relaxed text-zinc-400">
+              <p className="flex items-start gap-2">
+                <FileJson className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                <span>
+                  Exportado em: <span className="text-zinc-200">{formatExportedAt(pendingBackup.exportedAt)}</span>
+                </span>
+              </p>
+              <p>
+                Plano: <span className="text-zinc-200">{pendingBackup.snapshot.plan.name}</span> ·{' '}
+                {pendingBackup.summary.planWorkouts} treino(s)
+              </p>
+              <p>
+                Perfil: {GOAL_LABELS[pendingBackup.snapshot.profile.goal]} ·{' '}
+                {formatNumber(pendingBackup.snapshot.profile.weightKg, 1)} kg ·{' '}
+                {pendingBackup.snapshot.profile.heightCm} cm
+              </p>
+            </div>
+
+            {restoreErrorText ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-400/20 bg-red-500/10 p-3.5 text-xs leading-relaxed text-red-300"
+              >
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{restoreErrorText}</span>
+              </div>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
     </div>
   )
 }
