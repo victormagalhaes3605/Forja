@@ -62,7 +62,8 @@ Dashboard web local-first para acompanhar **frequência na academia**, **progres
 - **Exportação e restauração de backup JSON**: o arquivo inclui treinos, séries, refeições, check-ins, perfil nutricional e plano de treino. A importação valida versão, campos, datas, referências e duplicidades antes de exibir uma pré-visualização; a restauração só substitui os dados após confirmação e funciona tanto no modo local quanto no Supabase (com novos IDs para as linhas).
 
 ### 6. Login e contas (multi-usuário)
-- Tela de login com **e-mail e senha**, **criar conta** e **esqueci minha senha**. O login com Google está temporariamente desativado (instruções de reativação abaixo).
+- Tela de login com e-mail e senha, criar conta e esqueci minha senha. O login com Google está temporariamente desativado (instruções de reativação abaixo).
+- Foto da forja (`public/forja.jpg`) na tela de login: no desktop como fundo de tela com os textos sobrepostos e o formulário flutuando sem card; no mobile no topo com degradê escuro. Inclui brilho e faíscas verdes animadas, com `prefers-reduced-motion` respeitado.
 - Sessão persistente com renovação automática de token (fluxo PKCE).
 - Redefinição de senha por link enviado ao e-mail.
 - No primeiro acesso, um **onboarding em 2 etapas** coleta perfil (metas nutricionais) e tipo de treino (AB, ABC, ABCD, ABCDE, Full Body ou outro). Treino, refeições, sono e check-in do dia ficam para as atualizações via Coach ou registro manual.

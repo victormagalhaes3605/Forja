@@ -80,11 +80,94 @@
   outline: none;
 }
 
+/* Foto da forja animada (login) */
+.forge-photo {
+  transform-origin: 50% 56%;
+  animation: forge-photo-drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.forge-photo-glow {
+  animation: forge-photo-glow 3.2s ease-in-out infinite;
+  will-change: opacity, scale;
+}
+
+.forge-photo-glow-secondary {
+  animation: forge-photo-glow 4.4s ease-in-out -1.6s infinite;
+  will-change: opacity, scale;
+}
+
+.forge-photo-spark {
+  left: var(--forge-focus-x, 46%);
+  top: var(--forge-focus-y, 61%);
+  width: var(--size, 3px);
+  height: var(--size, 3px);
+  border-radius: 999px;
+  background: var(--color, #d9f99d);
+  box-shadow: 0 0 7px 2px var(--glow, rgba(163, 230, 53, 0.8));
+  opacity: 0;
+  animation: forge-photo-spark var(--duration, 3s) cubic-bezier(0.16, 0.84, 0.32, 1) var(--delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes forge-photo-drift {
+  from {
+    transform: scale(1.035) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.085) translate3d(-1.2%, -1.6%, 0);
+  }
+}
+
+@keyframes forge-photo-glow {
+  0%,
+  100% {
+    opacity: 0.4;
+    scale: 0.92;
+  }
+  45% {
+    opacity: 0.9;
+    scale: 1.08;
+  }
+}
+
+@keyframes forge-photo-spark {
+  0% {
+    transform: translate(-50%, -50%) translate(0, 0) scale(0.35);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  62% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(var(--tx, 0px), var(--ty, -60px)) scale(0.15);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .forge-photo,
+  .forge-photo-glow,
+  .forge-photo-glow-secondary {
+    animation: none !important;
+  }
+
+  .forge-photo-glow,
+  .forge-photo-glow-secondary {
+    opacity: 0.55;
+  }
+
+  .forge-photo-spark {
+    display: none;
   }
 }
