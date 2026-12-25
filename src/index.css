@@ -81,12 +81,6 @@
 }
 
 /* Foto da forja animada (login) */
-.forge-photo {
-  transform-origin: 50% 56%;
-  animation: forge-photo-drift 26s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
 .forge-photo-glow {
   animation: forge-photo-glow 3.2s ease-in-out infinite;
   will-change: opacity, scale;
@@ -108,15 +102,6 @@
   opacity: 0;
   animation: forge-photo-spark var(--duration, 3s) cubic-bezier(0.16, 0.84, 0.32, 1) var(--delay, 0s) infinite;
   will-change: transform, opacity;
-}
-
-@keyframes forge-photo-drift {
-  from {
-    transform: scale(1.035) translate3d(0, 0, 0);
-  }
-  to {
-    transform: scale(1.085) translate3d(-1.2%, -1.6%, 0);
-  }
 }
 
 @keyframes forge-photo-glow {
@@ -156,7 +141,6 @@
     transition-duration: 0.01ms !important;
   }
 
-  .forge-photo,
   .forge-photo-glow,
   .forge-photo-glow-secondary {
     animation: none !important;

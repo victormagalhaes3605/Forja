@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { cn } from '../lib/utils'
 
 const SPARKS = [
@@ -31,6 +31,26 @@ export function ForgeHero({
   focusX?: string
   focusY?: string
 }) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const syncPlayback = () => {
+      const video = videoRef.current
+      if (!video) return
+      if (media.matches) {
+        video.pause()
+        video.currentTime = 0
+      } else {
+        video.play().catch(() => {})
+      }
+    }
+
+    syncPlayback()
+    media.addEventListener('change', syncPlayback)
+    return () => media.removeEventListener('change', syncPlayback)
+  }, [])
+
   return (
     <div
       className={cn('relative isolate overflow-hidden bg-ink-950', className)}
@@ -39,16 +59,21 @@ export function ForgeHero({
         '--forge-focus-y': focusY,
       })}
       role="img"
-      aria-label="Ferreiro forjando uma barra de metal incandescente em verde sobre uma bigorna, com faíscas e brilho na oficina escura."
+      aria-label="Vídeo de um ferreiro forjando uma barra de metal incandescente em verde sobre uma bigorna, com faíscas e brilho na oficina escura."
     >
-      <img
-        src="/forja.jpg"
-        alt=""
+      <video
+        ref={videoRef}
+        src="/forja_video.mp4"
+        poster="/forja.jpg"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
         aria-hidden="true"
-        draggable={false}
-        loading="eager"
-        decoding="async"
-        className="forge-photo absolute inset-0 h-full w-full object-cover"
+        tabIndex={-1}
+        disablePictureInPicture
+        className="absolute inset-0 h-full w-full object-cover"
         style={{ objectPosition }}
       />
 

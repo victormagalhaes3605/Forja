@@ -63,7 +63,7 @@ Dashboard web local-first para acompanhar **frequência na academia**, **progres
 
 ### 6. Login e contas (multi-usuário)
 - Tela de login com e-mail e senha, criar conta e esqueci minha senha. O login com Google está temporariamente desativado (instruções de reativação abaixo).
-- Foto da forja (`public/forja.jpg`) na tela de login: no desktop como fundo de tela com os textos sobrepostos e o formulário flutuando sem card; no mobile no topo com degradê escuro. Inclui brilho e faíscas verdes animadas, com `prefers-reduced-motion` respeitado.
+- Vídeo da forja (`public/forja_video.mp4`, com poster `public/forja.jpg`) no fundo da tela de login: no desktop com os textos sobrepostos e o formulário flutuando sem card; no mobile no topo com degradê escuro. Inclui brilho e faíscas verdes animadas, com `prefers-reduced-motion` respeitado.
 - Sessão persistente com renovação automática de token (fluxo PKCE).
 - Redefinição de senha por link enviado ao e-mail.
 - No primeiro acesso, um **onboarding em 2 etapas** coleta perfil (metas nutricionais) e tipo de treino (AB, ABC, ABCD, ABCDE, Full Body ou outro). Treino, refeições, sono e check-in do dia ficam para as atualizações via Coach ou registro manual.
