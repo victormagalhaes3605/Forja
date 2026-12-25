@@ -32,7 +32,7 @@ function translateAuthError(message: string, code?: string): string {
     lower.includes('email sending') ||
     lower.includes('over_email_send_rate_limit')
   ) {
-    return 'Limite de envio de e-mails atingido (o Supabase envia poucos e-mails por hora no SMTP padrão). Aguarde alguns minutos ou entre com uma conta já criada. O administrador pode configurar um SMTP próprio (Resend/Brevo) ou desativar a confirmação de e-mail no Supabase.'
+    return 'Limite de envio de e-mails atingido (o Supabase envia poucos e-mails por hora no SMTP padrão). Aguarde alguns minutos ou entre com uma conta já criada. O administrador pode configurar um SMTP próprio (Resend/Brevo).'
   }
   if (
     code === 'over_request_rate_limit' ||
@@ -173,16 +173,13 @@ export function LoginPage() {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
-          options: { emailRedirectTo: redirectUrl() },
         })
         if (signUpError) {
           setError(translateAuthError(signUpError.message, signUpError.code))
           return
         }
         if (data.user && !data.session) {
-          setNotice(
-            'Conta criada! Enviamos um link de confirmação para o seu e-mail. Confirme para entrar.',
-          )
+          setNotice('Conta criada! Faça login para continuar.')
           setPassword('')
           setConfirm('')
         }

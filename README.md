@@ -151,17 +151,15 @@ Em **Authentication → URL Configuration**:
 
 Em **Authentication → Providers → Email**, mantenha o provedor habilitado.
 
-- Para testar localmente sem confirmar e-mail: desative **Confirm email**.
-- Com **Confirm email** ativo, o usuário recebe um link de confirmação antes de entrar.
-- O link de **Esqueci minha senha** também usa a Redirect URL configurada.
+Com **Confirm email** desativado em **Authentication → Providers → Email**, o cadastro não envia link de confirmação e o usuário entra imediatamente. Mantenha essa opção desativada no projeto; o fluxo de **Esqueci minha senha** continua usando a Redirect URL configurada e depende de SMTP.
 
-#### Erro "muitas solicitações / limite de e-mails" ao criar conta
+#### Erro "muitas solicitações / limite de e-mails"
 
-O SMTP embutido do Supabase envia pouquíssimos e-mails por hora (limite global do projeto), então após alguns cadastros com **Confirm email** ativo o signup retorna `over_email_send_rate_limit` (429). Soluções:
+O SMTP embutido do Supabase envia pouquíssimos e-mails por hora (limite global do projeto). Com **Confirm email** desativado o cadastro não envia e-mail, então esse erro não deve ocorrer no signup. Se ocorrer em recuperação de senha:
 
-1. **Rápido (teste/poucos usuários):** desative **Confirm email** em **Authentication → Providers → Email**. Sem confirmação, o cadastro não envia e-mail e o usuário entra na hora (o "Esqueci minha senha" continua dependendo de SMTP).
-2. **Produção (recomendado):** configure um **SMTP próprio** em **Authentication → SMTP Settings** (ex.: Resend, Brevo ou SendGrid) com remetente verificado. Depois ajuste os limites em **Authentication → Rate Limits**.
-3. O app agora mostra uma mensagem específica quando esse limite é atingido.
+1. Aguarde o limite ser liberado ou use um e-mail já cadastrado.
+2. **Produção (recomendado):** configure um **SMTP próprio** em **Authentication → SMTP Settings** (ex.: Resend, Brevo ou SendGrid) com remetente verificado e ajuste **Authentication → Rate Limits**.
+3. O app mostra uma mensagem específica quando esse limite é atingido.
 
 ### Provedor: Google (desativado no momento)
 
