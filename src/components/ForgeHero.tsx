@@ -61,10 +61,20 @@ export function ForgeHero({
       role="img"
       aria-label="Vídeo de um ferreiro forjando uma barra de metal incandescente em verde sobre uma bigorna, com faíscas e brilho na oficina escura."
     >
+      <img
+        src="/forja.jpg"
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        loading="eager"
+        decoding="async"
+        className="absolute inset-0 h-full w-full object-cover"
+        style={{ objectPosition }}
+      />
+
       <video
         ref={videoRef}
         src="/forja_video.mp4"
-        poster="/forja.jpg"
         autoPlay
         loop
         muted
@@ -73,8 +83,15 @@ export function ForgeHero({
         aria-hidden="true"
         tabIndex={-1}
         disablePictureInPicture
-        className="absolute inset-0 h-full w-full object-cover"
-        style={{ objectPosition }}
+        className="pointer-events-none absolute max-w-none"
+        style={{
+          width: '315.79%',
+          height: 'auto',
+          aspectRatio: '16 / 9',
+          left: '50%',
+          top: focusY,
+          transform: `translate(-50%, -${focusY})`,
+        }}
       />
 
       <div

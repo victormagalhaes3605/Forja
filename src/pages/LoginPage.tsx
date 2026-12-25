@@ -221,7 +221,13 @@ export function LoginPage() {
       />
 
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden overflow-hidden bg-ink-950 lg:block">
-        <div className="absolute inset-y-0 left-0 w-[64%] max-w-[1240px]">
+        <div
+          className="absolute inset-y-0 left-0 w-[64%]"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to right, #000 0%, #000 76%, transparent 100%)',
+            maskImage: 'linear-gradient(to right, #000 0%, #000 76%, transparent 100%)',
+          }}
+        >
           <ForgeHero className="h-full w-full" objectPosition="50% 54%" focusY="65%" />
         </div>
         <div
